@@ -76,6 +76,17 @@ class FcmService
 
     private function loadCredentials(): ?array
     {
+        $b64 = config('services.firebase.credentials_b64');
+        if (!empty($b64)) {
+            $decodedB64 = base64_decode((string) $b64, true);
+            if ($decodedB64 !== false) {
+                $decoded = json_decode($decodedB64, true);
+                if (is_array($decoded) && !empty($decoded['private_key'])) {
+                    return $decoded;
+                }
+            }
+        }
+
         $rawJson = config('services.firebase.credentials_json');
         if (!empty($rawJson)) {
             $decoded = json_decode((string) $rawJson, true);
