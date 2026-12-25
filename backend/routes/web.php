@@ -2,9 +2,15 @@
 
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\MidtransWebController;
+use App\Http\Controllers\Web\SetupController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('admin.dashboard'));
+
+// Trigger migrasi & seeder aman via browser (tanpa perlu terminal/SSH di hosting Wasmer)
+Route::get('/setup/migrate', [SetupController::class, 'migrate'])->name('setup.migrate');
+// Fallback serving file storage apabila symlink public/storage tidak tersedia di hosting
+Route::get('/storage/{path}', [SetupController::class, 'serveStorage'])->where('path', '.*');
 
 Route::get('/midtrans/demo/{orderId}', [MidtransWebController::class, 'showDemoCheckout'])->name('midtrans.demo');
 Route::post('/midtrans/demo/{orderId}', [MidtransWebController::class, 'completeDemoCheckout'])->name('midtrans.demo.complete');
@@ -33,5 +39,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/notifikasi', [AdminController::class, 'notifikasi'])->name('notifikasi');
         Route::post('/notifikasi', [AdminController::class, 'sendBroadcast'])->name('notifikasi.send');
+        Route::post('/system/migrate', [AdminController::class, 'runMigrate'])->name('system.migrate');
     });
 });

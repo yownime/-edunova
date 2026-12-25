@@ -30,6 +30,13 @@ class EdunovaIntegrationTest extends TestCase
         $this->get('/admin/akademik')->assertOk()->assertSee('Manajemen Akademik');
         $this->get('/admin/pembayaran')->assertOk()->assertSee('Midtrans');
         $this->get('/admin/notifikasi')->assertOk()->assertSee('Push Notification Center');
+
+        // Test remote setup migrate trigger protection
+        config(['services.deploy.setup_key' => 'secret-test-key']);
+        $this->get('/setup/migrate?key=wrong')->assertForbidden();
+        $this->get('/setup/migrate?key=secret-test-key&seed=0')
+            ->assertOk()
+            ->assertJsonPath('status', 'ok');
     }
 
     public function test_firebase_sync_dosen_mahasiswa_academic_and_midtrans_flow(): void
@@ -103,7 +110,8 @@ class EdunovaIntegrationTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data' => ['ipk', 'total_sks', 'mata_kuliah']]);
 
-        // 6. Mahasiswa checks Tagihan & pays via Midtrans Sandbox flow
+        // 6. Mahasiswa checks Tagihan & pays via Midtrans flow (simulated locally in test)
+        config(['services.midtrans.server_key' => '']);
         $tagihanResp = $this->withToken($mhsToken)->getJson('/api/pembayaran/tagihan');
         $tagihanResp->assertOk();
         $tagihanId = $tagihanResp->json('data.0.id');

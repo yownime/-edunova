@@ -7,7 +7,7 @@
         <h2 class="text-2xl font-extrabold text-slate-900">Dashboard Portal Akademik</h2>
         <p class="text-sm text-slate-500">Ringkasan data real-time dari MySQL, Firebase Auth/FCM, dan Midtrans.</p>
     </div>
-    <div class="flex flex-wrap gap-2 text-xs font-semibold">
+    <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
         <span class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700">● MySQL Terhubung</span>
         <span class="px-3 py-1.5 rounded-full {{ $fcmConfigured ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800' }}">
             ● FCM {{ $fcmConfigured ? 'Aktif' : 'In-App (Butuh Service Account JSON)' }} • {{ $activeFcmUsers }} device
@@ -15,6 +15,12 @@
         <span class="px-3 py-1.5 rounded-full {{ $midtransConfigured ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700' }}">
             ● Midtrans {{ $midtransConfigured ? 'Sandbox API Aktif' : 'Mode Simulasi Lokal' }}
         </span>
+        <form method="POST" action="{{ route('admin.system.migrate') }}" onsubmit="return confirm('Jalankan migrate & sync seeder database?')">
+            @csrf
+            <button type="submit" class="px-3 py-1.5 rounded-full bg-slate-800 text-white hover:bg-slate-700 transition">
+                ↻ Sync Migrate &amp; Seed
+            </button>
+        </form>
     </div>
 </div>
 
