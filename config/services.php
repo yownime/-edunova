@@ -38,6 +38,11 @@ return [
     'firebase' => [
         'project_id' => env('FIREBASE_PROJECT_ID', 'aplikasi-8a081'),
         'credentials' => env('FIREBASE_CREDENTIALS', 'storage/app/firebase-service-account.json'),
+        'credentials_json' => env('FIREBASE_CREDENTIALS_JSON'),
+    ],
+
+    'deploy' => [
+        'setup_key' => env('DEPLOY_SETUP_KEY'),
     ],
 
     'midtrans' => [

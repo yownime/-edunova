@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\FcmService;
 use App\Services\MidtransService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
@@ -359,5 +360,14 @@ class AdminController extends Controller
         }
 
         return back()->with('success', $msg);
+    }
+
+    public function runMigrate()
+    {
+        Artisan::call('migrate', ['--force' => true]);
+        Artisan::call('db:seed', ['--force' => true]);
+        Artisan::call('optimize:clear');
+
+        return back()->with('success', 'Database migrate & seeder berhasil disinkronkan.');
     }
 }

@@ -71,8 +71,28 @@ class FcmService
 
     public function isConfigured(): bool
     {
+        return $this->loadCredentials() !== null;
+    }
+
+    private function loadCredentials(): ?array
+    {
+        $rawJson = config('services.firebase.credentials_json');
+        if (!empty($rawJson)) {
+            $decoded = json_decode((string) $rawJson, true);
+            if (is_array($decoded) && !empty($decoded['private_key'])) {
+                return $decoded;
+            }
+        }
+
         $path = $this->resolveCredentialsPath();
-        return $path !== null && file_exists($path);
+        if ($path !== null && file_exists($path)) {
+            $decoded = json_decode(file_get_contents($path), true);
+            if (is_array($decoded) && !empty($decoded['private_key'])) {
+                return $decoded;
+            }
+        }
+
+        return null;
     }
 
     private function resolveCredentialsPath(): ?string
@@ -90,13 +110,12 @@ class FcmService
 
     private function dispatchFcmMessage(string $token, string $title, string $body, array $data = []): bool
     {
-        $credentialsPath = $this->resolveCredentialsPath();
-        if (!$credentialsPath) {
+        $credentials = $this->loadCredentials();
+        if (!$credentials) {
             return false;
         }
 
         try {
-            $credentials = json_decode(file_get_contents($credentialsPath), true);
             $projectId = $credentials['project_id'] ?? config('services.firebase.project_id');
             $accessToken = $this->fetchAccessToken($credentials);
 
