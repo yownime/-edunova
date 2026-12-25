@@ -23,9 +23,8 @@ class ApiService {
   static const _keyUser = 'edunova_user';
   static const _keyBaseUrl = 'edunova_base_url';
 
-  /// Isi URL hosting Wasmer di sini sebelum build APK untuk client, contoh:
-  /// 'https://nama-app.wasmer.app/api'
-  static const String productionBaseUrl = '';
+  /// URL hosting backend Wasmer yang dipakai langsung oleh APK client
+  static const String productionBaseUrl = 'https://edunova-yownime.wasmer.app/api';
 
   String? _token;
   Map<String, dynamic>? _user;
