@@ -16,6 +16,7 @@ class EdunovaIntegrationTest extends TestCase
     {
         $this->seed();
 
+        $this->get('/')->assertOk()->assertSee('EDUNOVA ACADEMY');
         $this->get('/admin')->assertRedirect('/admin/login');
         $this->get('/admin/login')->assertOk();
 
