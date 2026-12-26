@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -180,6 +181,34 @@ class _KumpulkanTugasScreenState extends State<KumpulkanTugasScreen> {
                                   fontSize: 12.5,
                                   color: AppColors.onboardingSubtitle,
                                 ),
+                              ),
+                            ],
+                            if (widget.tugas.attachmentUrl != null &&
+                                widget.tugas.attachmentUrl!.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final uri = Uri.tryParse(
+                                    widget.tugas.attachmentUrl!,
+                                  );
+                                  if (uri != null) {
+                                    try {
+                                      final ok = await launchUrl(
+                                        uri,
+                                        mode: LaunchMode.externalApplication,
+                                      );
+                                      if (ok) return;
+                                    } catch (_) {}
+                                  }
+                                  _showMessage(
+                                    'Lampiran soal gagal dibuka di perangkat ini.',
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.attachment_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Unduh / Buka Lampiran Soal'),
                               ),
                             ],
                           ],

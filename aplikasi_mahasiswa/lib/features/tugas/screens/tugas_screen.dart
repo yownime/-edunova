@@ -13,6 +13,7 @@ class TugasModel {
   final String course;
   final String description;
   final String? feedback;
+  final String? attachmentUrl;
 
   const TugasModel({
     required this.id,
@@ -22,6 +23,7 @@ class TugasModel {
     required this.course,
     required this.description,
     this.feedback,
+    this.attachmentUrl,
   });
 }
 
@@ -70,6 +72,9 @@ class _TugasScreenState extends State<TugasScreen> {
           course: mk?['nama_mata_kuliah']?.toString() ?? 'Kuliah',
           description: t['deskripsi']?.toString() ?? '',
           feedback: sub?['feedback']?.toString(),
+          attachmentUrl: ApiService.instance.resolveAssetUrl(
+            t['file_lampiran']?.toString(),
+          ),
         );
 
         if (sub == null) {

@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/services/api_service.dart';
@@ -20,6 +25,8 @@ class _TambahTugasScreenState extends State<TambahTugasScreen> {
 
   List<dynamic> _courses = [];
   int? _selectedCourseId;
+  PlatformFile? _selectedFile;
+  bool _pickingFile = false;
   bool _saving = false;
 
   @override
@@ -64,6 +71,46 @@ class _TambahTugasScreenState extends State<TambahTugasScreen> {
   String _formatDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  Future<void> _pickFile() async {
+    setState(() => _pickingFile = true);
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const [
+          'pdf',
+          'doc',
+          'docx',
+          'ppt',
+          'pptx',
+          'xls',
+          'xlsx',
+          'jpg',
+          'jpeg',
+          'png',
+        ],
+      );
+      if (!mounted || result.isEmpty) return;
+      final file = result.single;
+      final size = file.lengthSync() ?? await file.length() ?? 0;
+      if (!mounted) return;
+      if (size > 10 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ukuran file maksimal 10 MB')),
+        );
+        return;
+      }
+      setState(() => _selectedFile = file);
+    } on PlatformException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memilih file: ${e.message ?? e.code}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingFile = false);
+    }
+  }
+
   Future<void> _simpanTugas() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_selectedCourseId == null) {
@@ -75,12 +122,34 @@ class _TambahTugasScreenState extends State<TambahTugasScreen> {
 
     setState(() => _saving = true);
     try {
-      await ApiService.instance.post('/tugas', {
-        'judul': _judulController.text.trim(),
-        'deskripsi': _deskripsiController.text.trim(),
-        'deadline': _formatDate(_deadline),
-        'mata_kuliah_id': _selectedCourseId,
-      });
+      if (_selectedFile != null) {
+        File? ioFile;
+        Uint8List? bytes;
+        if (!kIsWeb && _selectedFile!.path != null) {
+          ioFile = File(_selectedFile!.path!);
+        } else {
+          bytes = await _selectedFile!.readAsBytes();
+        }
+        await ApiService.instance.postMultipart(
+          '/tugas',
+          fields: {
+            'judul': _judulController.text.trim(),
+            'deskripsi': _deskripsiController.text.trim(),
+            'deadline': _formatDate(_deadline),
+            'mata_kuliah_id': _selectedCourseId.toString(),
+          },
+          file: ioFile,
+          fileBytes: bytes,
+          fileName: _selectedFile!.name,
+        );
+      } else {
+        await ApiService.instance.post('/tugas', {
+          'judul': _judulController.text.trim(),
+          'deskripsi': _deskripsiController.text.trim(),
+          'deadline': _formatDate(_deadline),
+          'mata_kuliah_id': _selectedCourseId,
+        });
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -193,6 +262,61 @@ class _TambahTugasScreenState extends State<TambahTugasScreen> {
                           style: OutlinedButton.styleFrom(
                             backgroundColor: Colors.white,
                             minimumSize: const Size.fromHeight(48),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        InkWell(
+                          onTap: _pickingFile ? null : _pickFile,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _selectedFile != null
+                                    ? AppColors.statusGreen
+                                    : Colors.blueGrey.shade200,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _selectedFile != null
+                                      ? Icons.check_circle_rounded
+                                      : Icons.upload_file_rounded,
+                                  color: _selectedFile != null
+                                      ? AppColors.statusGreen
+                                      : AppColors.buttonPrimary,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    _selectedFile != null
+                                        ? _selectedFile!.name
+                                        : 'Lampiran Soal / Panduan (Opsional, maks 10 MB)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13,
+                                      fontWeight: _selectedFile != null
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: AppColors.onboardingTitle,
+                                    ),
+                                  ),
+                                ),
+                                if (_selectedFile != null)
+                                  IconButton(
+                                    onPressed: () =>
+                                        setState(() => _selectedFile = null),
+                                    icon: const Icon(Icons.close, size: 18),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(height: 24),

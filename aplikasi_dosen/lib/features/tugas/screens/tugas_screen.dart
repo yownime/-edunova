@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
@@ -217,6 +218,53 @@ class _TugasScreenState extends State<TugasScreen> {
                                             color: AppColors.onboardingSubtitle,
                                           ),
                                         ),
+                                        if (ApiService.instance.resolveAssetUrl(
+                                              t['file_lampiran']?.toString(),
+                                            ) !=
+                                            null) ...[
+                                          const SizedBox(height: 6),
+                                          InkWell(
+                                            onTap: () async {
+                                              final url = ApiService.instance
+                                                  .resolveAssetUrl(
+                                                    t['file_lampiran']
+                                                        ?.toString(),
+                                                  );
+                                              final uri = url != null
+                                                  ? Uri.tryParse(url)
+                                                  : null;
+                                              if (uri != null) {
+                                                try {
+                                                  final ok = await launchUrl(
+                                                    uri,
+                                                    mode: LaunchMode
+                                                        .externalApplication,
+                                                  );
+                                                  if (ok) return;
+                                                } catch (_) {}
+                                              }
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Lampiran tugas tidak dapat dibuka.',
+                                                    ),
+                                                  ),
+                                                );
+                                              }
+                                            },
+                                            child: Text(
+                                              'Buka Lampiran Soal →',
+                                              style: GoogleFonts.plusJakartaSans(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.linkBlue,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                         const SizedBox(height: 8),
                                         Text(
                                           '$count mahasiswa telah mengumpulkan',
