@@ -17,6 +17,7 @@ class AbsensiController extends Controller
 
         $query = Absensi::with([
             'mataKuliah:id,nama_mata_kuliah,kode_mata_kuliah',
+            'mataKuliah.mahasiswas:id,name,nim_nidn',
             'dosen:id,name',
             'details.mahasiswa:id,name,nim_nidn',
         ])->latest();
