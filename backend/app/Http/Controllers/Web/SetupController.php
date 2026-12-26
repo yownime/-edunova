@@ -3,8 +3,22 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Absensi;
+use App\Models\AbsensiDetail;
+use App\Models\FileUpload;
+use App\Models\Laporan;
+use App\Models\MataKuliah;
+use App\Models\Materi;
+use App\Models\Notifikasi;
+use App\Models\Pembayaran;
+use App\Models\Pengumpulan;
+use App\Models\Pengumuman;
+use App\Models\Tagihan;
+use App\Models\Tugas;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 
 class SetupController extends Controller
 {
@@ -24,6 +38,27 @@ class SetupController extends Controller
 
         Artisan::call('migrate', ['--force' => true]);
         $logs['migrate'] = trim(Artisan::output());
+
+        if ($request->boolean('reset_to_admin', false)) {
+            DB::transaction(function () {
+                Pembayaran::query()->delete();
+                Tagihan::query()->delete();
+                Pengumpulan::query()->delete();
+                AbsensiDetail::query()->delete();
+                Absensi::query()->delete();
+                Materi::query()->delete();
+                Tugas::query()->delete();
+                Pengumuman::query()->delete();
+                DB::table('kelas_mahasiswa')->delete();
+                MataKuliah::query()->delete();
+                FileUpload::query()->delete();
+                Laporan::query()->delete();
+                Notifikasi::query()->delete();
+                DB::table('personal_access_tokens')->delete();
+                User::where('role', '!=', 'admin')->delete();
+            });
+            $logs['reset_to_admin'] = 'Seluruh akun dosen, mahasiswa, kelas, dan data demo dihapus (Admin dipertahankan).';
+        }
 
         if ($request->boolean('seed', true)) {
             Artisan::call('db:seed', ['--force' => true]);

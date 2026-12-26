@@ -34,12 +34,15 @@ class EdunovaIntegrationTest extends TestCase
         $this->get('/admin/notifikasi')->assertOk()->assertSee('Push Notification Center');
         $this->get('/admin/reports')->assertOk()->assertSee('Laporan & Pesan Bantuan Pengguna', false);
 
-        // Test remote setup migrate trigger protection
+        // Test remote setup migrate & reset-to-admin trigger protection
         config(['services.deploy.setup_key' => 'secret-test-key']);
         $this->get('/setup/migrate?key=wrong')->assertForbidden();
-        $this->get('/setup/migrate?key=secret-test-key&seed=0')
+        $this->get('/setup/migrate?key=secret-test-key&reset_to_admin=1&seed=1')
             ->assertOk()
             ->assertJsonPath('status', 'ok');
+        $this->assertSame(1, User::where('role', 'admin')->count());
+        $this->assertSame(0, User::where('role', '!=', 'admin')->count());
+        $this->assertSame(0, MataKuliah::count());
     }
 
     public function test_firebase_sync_dosen_mahasiswa_academic_and_midtrans_flow(): void
