@@ -5,6 +5,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../absensi/screens/absensi_mahasiswa_screen.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../kelas/screens/detail_kelas_mahasiswa_screen.dart';
 import '../../kelas/screens/gabung_kelas_screen.dart';
 import '../../materi/screens/materi_screen.dart';
 import '../../notifikasi/screens/notifikasi_screen.dart';
@@ -460,110 +461,155 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               )
             else
-              ..._jadwal.map((mk) {
+              ..._jadwal.map((rawMk) {
+                final mk = Map<String, dynamic>.from(rawMk as Map);
                 final dosen = mk['dosen'] as Map<String, dynamic>?;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF203A82).withValues(alpha: 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                final kode = mk['kode_mata_kuliah']?.toString() ?? '-';
+                final nama = mk['nama_mata_kuliah']?.toString() ?? '-';
+                final semester = mk['semester'] ?? '-';
+                final sks = mk['sks'] ?? 3;
+                final hari = mk['hari']?.toString() ?? '-';
+                final jam = mk['jam']?.toString() ?? '-';
+                final ruangan = mk['ruangan']?.toString() ?? '-';
+
+                return InkWell(
+                  onTap: () async {
+                    final changed = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => DetailKelasMahasiswaScreen(course: mk),
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.buttonPrimary,
-                          borderRadius: BorderRadius.circular(12),
+                    );
+                    if (changed == true) _loadDashboard();
+                  },
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF203A82).withValues(alpha: 0.06),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
                         ),
-                        child: const Icon(
-                          Icons.school_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Text(
-                              mk['nama_mata_kuliah']?.toString() ?? '-',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.onboardingTitle,
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.buttonPrimary.withValues(
+                                  alpha: 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                kode,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.buttonPrimary,
+                                ),
                               ),
                             ),
-                            Text(
-                              'Smt ${mk['semester'] ?? '-'} • ${mk['hari']}, ${mk['jam']} | ${dosen?['name'] ?? '-'}',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 12,
-                                color: AppColors.onboardingSubtitle,
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF2FF),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'Semester $semester • $sks SKS',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF3730A3),
+                                ),
+                              ),
+                            ),
+                            const Spacer(),
+                            const Icon(
+                              Icons.arrow_forward_ios_rounded,
+                              size: 14,
+                              color: AppColors.onboardingSubtitle,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          nama,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.onboardingTitle,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.person_outline_rounded,
+                              size: 14,
+                              color: AppColors.buttonPrimary,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                dosen?['name']?.toString() ?? '-',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.onboardingTitle,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Keluar Kelas',
-                        onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
-                          final ok = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Keluar dari Kelas?'),
-                              content: Text(
-                                'Keluar dari ${mk['nama_mata_kuliah']}?',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Batal'),
-                                ),
-                                ElevatedButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.statusRed,
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  child: const Text('Keluar'),
-                                ),
-                              ],
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 14,
+                              color: AppColors.onboardingSubtitle,
                             ),
-                          );
-                          if (ok == true) {
-                            try {
-                              await ApiService.instance.delete(
-                                '/mata-kuliah/${mk['id']}/leave',
-                              );
-                              _loadDashboard();
-                            } catch (e) {
-                              if (mounted) {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text('Gagal keluar kelas: $e'),
-                                  ),
-                                );
-                              }
-                            }
-                          }
-                        },
-                        icon: const Icon(
-                          Icons.exit_to_app_rounded,
-                          color: AppColors.statusRed,
-                          size: 20,
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '$hari, $jam • $ruangan',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12,
+                                  color: AppColors.onboardingSubtitle,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'Masuk Kelas →',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.buttonPrimary,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               }),

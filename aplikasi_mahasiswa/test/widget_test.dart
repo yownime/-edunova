@@ -7,6 +7,8 @@ import 'package:aplikasi_mahasiswa/features/auth/screens/forgot_password_screen.
 import 'package:aplikasi_mahasiswa/features/auth/screens/register_screen.dart';
 import 'package:aplikasi_mahasiswa/features/home/screens/main_navigation_screen.dart';
 import 'package:aplikasi_mahasiswa/features/jadwal/screens/jadwal_screen.dart';
+import 'package:aplikasi_mahasiswa/features/kelas/screens/detail_kelas_mahasiswa_screen.dart';
+import 'package:aplikasi_mahasiswa/features/kelas/screens/gabung_kelas_screen.dart';
 import 'package:aplikasi_mahasiswa/features/materi/screens/materi_screen.dart';
 import 'package:aplikasi_mahasiswa/features/materi/screens/detail_materi_screen.dart';
 import 'package:aplikasi_mahasiswa/features/tugas/screens/tugas_screen.dart';
@@ -54,6 +56,24 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: JadwalScreen()));
     expect(find.text('Jadwal Perkuliahan'), findsOneWidget);
+
+    await tester.pumpWidget(const MaterialApp(home: GabungKelasScreen()));
+    expect(find.text('Enroll Kelas (KRS)'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DetailKelasMahasiswaScreen(
+          course: {
+            'id': 1,
+            'kode_mata_kuliah': 'SI501',
+            'nama_mata_kuliah': 'Sistem Informasi',
+            'semester': 5,
+            'sks': 3,
+          },
+        ),
+      ),
+    );
+    expect(find.text('Detail Kelas'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: MateriScreen()));
     expect(find.text('Materi Perkuliahan'), findsOneWidget);

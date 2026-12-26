@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../kelas/screens/detail_kelas_mahasiswa_screen.dart';
 import '../../kelas/screens/gabung_kelas_screen.dart';
 
 class JadwalScreen extends StatefulWidget {
@@ -181,11 +182,27 @@ class _JadwalScreenState extends State<JadwalScreen> {
                                 separatorBuilder: (_, _) =>
                                     const SizedBox(height: 12),
                                 itemBuilder: (context, index) {
-                                  final item = filtered[index];
+                                  final item = Map<String, dynamic>.from(
+                                    filtered[index] as Map,
+                                  );
                                   final dosen =
                                       item['dosen'] as Map<String, dynamic>?;
-                                  return Container(
-                                    padding: const EdgeInsets.all(14),
+                                  return InkWell(
+                                    onTap: () async {
+                                      final changed = await Navigator.push<bool>(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              DetailKelasMahasiswaScreen(
+                                                course: item,
+                                              ),
+                                        ),
+                                      );
+                                      if (changed == true) _loadJadwal();
+                                    },
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(14),
                                     decoration: BoxDecoration(
                                       color: AppColors.cardBg,
                                       borderRadius: BorderRadius.circular(14),
@@ -237,6 +254,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
                                         ),
                                       ],
                                     ),
+                                  ),
                                   );
                                 },
                               ),
