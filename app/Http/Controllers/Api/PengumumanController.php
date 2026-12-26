@@ -25,15 +25,13 @@ class PengumumanController extends Controller
             $query->where('mata_kuliah_id', (int) $mataKuliahId);
         } elseif ($role === 'mahasiswa') {
             $enrolledIds = $user->kelasDiikuti()->pluck('mata_kuliahs.id');
-            $query->where(function ($q) use ($enrolledIds) {
-                $q->where(function ($g) {
-                    $g->whereNull('mata_kuliah_id')
-                        ->whereIn('target_role', ['semua', 'mahasiswa']);
-                });
-                if ($enrolledIds->isNotEmpty()) {
-                    $q->orWhereIn('mata_kuliah_id', $enrolledIds);
-                }
-            });
+            if ($enrolledIds->isEmpty()) {
+                return response()->json([
+                    'message' => 'Daftar pengumuman kelas',
+                    'data' => [],
+                ]);
+            }
+            $query->whereIn('mata_kuliah_id', $enrolledIds);
         } elseif ($role === 'dosen') {
             $myCourseIds = MataKuliah::where('dosen_id', $user->id)->pluck('id');
             $query->where(function ($q) use ($user, $myCourseIds) {

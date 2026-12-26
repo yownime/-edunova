@@ -84,22 +84,16 @@ class DashboardController extends Controller
         $jadwalHariIni = $user->kelasDiikuti()->with('dosen:id,name')->orderBy('jam')->get();
         $enrolledIds = $jadwalHariIni->pluck('id');
 
-        $pengumuman = Pengumuman::with([
-            'user:id,name',
-            'mataKuliah:id,nama_mata_kuliah,kode_mata_kuliah',
-        ])
-            ->where(function ($q) use ($enrolledIds) {
-                $q->where(function ($g) {
-                    $g->whereNull('mata_kuliah_id')
-                        ->whereIn('target_role', ['semua', 'mahasiswa']);
-                });
-                if ($enrolledIds->isNotEmpty()) {
-                    $q->orWhereIn('mata_kuliah_id', $enrolledIds);
-                }
-            })
-            ->latest()
-            ->limit(5)
-            ->get();
+        $pengumuman = $enrolledIds->isEmpty()
+            ? collect()
+            : Pengumuman::with([
+                'user:id,name',
+                'mataKuliah:id,nama_mata_kuliah,kode_mata_kuliah',
+            ])
+                ->whereIn('mata_kuliah_id', $enrolledIds)
+                ->latest()
+                ->limit(5)
+                ->get();
 
         $tugasAktif = $enrolledIds->isEmpty()
             ? 0

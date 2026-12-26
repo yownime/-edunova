@@ -257,20 +257,27 @@ class DatabaseSeeder extends Seeder
             ['status' => 'hadir', 'waktu_absen' => now()]
         );
 
-        Pengumuman::firstOrCreate(
+        Pengumuman::whereNull('mata_kuliah_id')
+            ->where('judul', 'Pembayaran UKT Semester Ganjil Dibuka')
+            ->delete();
+
+        Notifikasi::firstOrCreate(
             ['judul' => 'Pembayaran UKT Semester Ganjil Dibuka'],
             [
-                'user_id' => $admin->id,
-                'isi' => 'Mahasiswa dapat melakukan pembayaran UKT Semester 5 dan biaya praktikum secara otomatis melalui menu Pembayaran UKT (Midtrans) di aplikasi.',
-                'kategori' => 'kampus',
-                'target_role' => 'semua',
+                'user_id' => null,
+                'target_role' => 'mahasiswa',
+                'pesan' => 'Mahasiswa dapat melakukan pembayaran UKT Semester 5 dan biaya praktikum secara otomatis melalui menu Pembayaran UKT (Midtrans) di aplikasi.',
+                'tipe' => 'pembayaran',
+                'is_read' => false,
+                'fcm_sent' => false,
             ]
         );
 
-        Pengumuman::firstOrCreate(
+        Pengumuman::updateOrCreate(
             ['judul' => 'Pengumpulan Tugas Analisis Sistem'],
             [
                 'user_id' => $dosen->id,
+                'mata_kuliah_id' => $mkModels['SI501']->id,
                 'isi' => 'Harap mengumpulkan Tugas 1 Analisis Sistem sebelum tenggat waktu dalam format PDF atau DOCX.',
                 'kategori' => 'akademik',
                 'target_role' => 'mahasiswa',

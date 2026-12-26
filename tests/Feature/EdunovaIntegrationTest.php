@@ -169,6 +169,9 @@ class EdunovaIntegrationTest extends TestCase
         // Mahasiswa can also leave/drop a class and rejoin
         $this->withToken($mhsToken)->deleteJson("/api/mata-kuliah/{$mkId}/leave")->assertOk();
         $this->withToken($mhsToken)->getJson('/api/mata-kuliah')->assertOk()->assertJsonCount(0, 'data');
+        $this->withToken($mhsToken)->getJson('/api/dashboard/mahasiswa')
+            ->assertOk()
+            ->assertJsonCount(0, 'data.pengumuman');
         $this->withToken($mhsToken)->postJson('/api/mata-kuliah/join', ['mata_kuliah_id' => $mkId])->assertCreated();
 
         // Built-in material reader works without external domain errors
