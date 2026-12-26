@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AbsensiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\LaporanController;
 use App\Http\Controllers\Api\MataKuliahController;
 use App\Http\Controllers\Api\MateriController;
 use App\Http\Controllers\Api\NotifikasiController;
@@ -31,8 +32,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/dosen', [DashboardController::class, 'dosen']);
     Route::get('/dashboard/mahasiswa', [DashboardController::class, 'mahasiswa']);
 
-    // Mata Kuliah & Jadwal
+    // Mata Kuliah, Jadwal & Join Kelas
     Route::get('/mata-kuliah', [MataKuliahController::class, 'index']);
+    Route::get('/mata-kuliah/tersedia', [MataKuliahController::class, 'tersedia']);
+    Route::post('/mata-kuliah/join', [MataKuliahController::class, 'join']);
+    Route::delete('/mata-kuliah/{id}/leave', [MataKuliahController::class, 'leave']);
     Route::get('/jadwal', [MataKuliahController::class, 'jadwal']);
     Route::post('/mata-kuliah', [MataKuliahController::class, 'store']);
     Route::put('/mata-kuliah/{id}', [MataKuliahController::class, 'update']);
@@ -76,4 +80,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/pembayaran/tagihan', [PembayaranController::class, 'tagihan']);
     Route::post('/pembayaran/checkout', [PembayaranController::class, 'checkout']);
     Route::post('/pembayaran/{orderId}/cek-status', [PembayaranController::class, 'cekStatus']);
+
+    // Laporan / Hubungi Admin
+    Route::get('/laporan', [LaporanController::class, 'index']);
+    Route::post('/laporan', [LaporanController::class, 'store']);
 });

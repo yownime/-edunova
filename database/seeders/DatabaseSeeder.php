@@ -70,6 +70,7 @@ class DatabaseSeeder extends Seeder
         $courses = [
             [
                 'kode_mata_kuliah' => 'SI501',
+                'kode_gabung' => 'SI501A',
                 'nama_mata_kuliah' => 'Sistem Informasi',
                 'deskripsi' => 'Konsep sistem informasi manajemen, proses bisnis, dan arsitektur informasi.',
                 'sks' => 3,
@@ -80,6 +81,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'kode_mata_kuliah' => 'SI502',
+                'kode_gabung' => 'SI502A',
                 'nama_mata_kuliah' => 'Basis Data',
                 'deskripsi' => 'Perancangan ERD, normalisasi, query SQL, dan manajemen transaksi.',
                 'sks' => 3,
@@ -90,6 +92,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'kode_mata_kuliah' => 'SI503',
+                'kode_gabung' => 'SI503A',
                 'nama_mata_kuliah' => 'Pemrograman Web',
                 'deskripsi' => 'Pengembangan aplikasi web modern dengan REST API dan framework.',
                 'sks' => 4,
@@ -100,6 +103,7 @@ class DatabaseSeeder extends Seeder
             ],
             [
                 'kode_mata_kuliah' => 'SI504',
+                'kode_gabung' => 'SI504A',
                 'nama_mata_kuliah' => 'Jaringan Komputer',
                 'deskripsi' => 'Konsep TCP/IP, routing, switching, dan keamanan jaringan.',
                 'sks' => 3,
@@ -118,27 +122,31 @@ class DatabaseSeeder extends Seeder
             );
         }
 
+        $courseIds = collect($mkModels)->pluck('id')->all();
+        $mhs1->kelasDiikuti()->syncWithoutDetaching($courseIds);
+        $mhs2->kelasDiikuti()->syncWithoutDetaching($courseIds);
+
         $materis = [
             [
                 'mata_kuliah_id' => $mkModels['SI501']->id,
                 'pertemuan' => 4,
                 'judul' => 'Pertemuan 4 - Pengenalan Basis Data & Sistem Informasi',
                 'deskripsi' => 'Pembahasan integrasi basis data pada sistem informasi perusahaan serta studi kasus ERP.',
-                'link_url' => 'https://edunova.ac.id/materi/si-pertemuan-4.pdf',
+                'link_url' => null,
             ],
             [
                 'mata_kuliah_id' => $mkModels['SI502']->id,
                 'pertemuan' => 3,
                 'judul' => 'Pertemuan 3 - Normalisasi Tabel 1NF sampai BCNF',
                 'deskripsi' => 'Langkah-langkah normalisasi database relasional untuk menghindari anomali data.',
-                'link_url' => 'https://edunova.ac.id/materi/bd-normalisasi.pdf',
+                'link_url' => null,
             ],
             [
                 'mata_kuliah_id' => $mkModels['SI503']->id,
                 'pertemuan' => 5,
                 'judul' => 'Pertemuan 5 - REST API Laravel & Sanctum',
                 'deskripsi' => 'Membangun endpoint REST API aman menggunakan Laravel Sanctum dan MySQL.',
-                'link_url' => 'https://edunova.ac.id/materi/web-rest-api.pdf',
+                'link_url' => null,
             ],
         ];
 

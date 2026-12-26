@@ -40,6 +40,9 @@
             <a href="{{ route('admin.notifikasi') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition {{ request()->routeIs('admin.notifikasi') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
                 <span>🔔</span><span>Push Notification (FCM)</span>
             </a>
+            <a href="{{ route('admin.reports') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition {{ request()->routeIs('admin.reports') ? 'bg-blue-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800' }}">
+                <span>📩</span><span>Laporan & Bantuan</span>
+            </a>
         </nav>
 
         <div class="p-4 border-t border-slate-800">

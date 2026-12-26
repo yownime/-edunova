@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
+use App\Models\Laporan;
 use App\Models\MataKuliah;
 use App\Models\Materi;
 use App\Models\Notifikasi;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class AdminController extends Controller
 {
@@ -135,7 +137,7 @@ class AdminController extends Controller
     public function akademik()
     {
         $dosens = User::where('role', 'dosen')->get();
-        $mataKuliahs = MataKuliah::with('dosen')->withCount(['materis', 'tugas'])->latest()->get();
+        $mataKuliahs = MataKuliah::with('dosen')->withCount(['materis', 'tugas', 'mahasiswas'])->latest()->get();
         $materis = Materi::with(['mataKuliah', 'dosen'])->latest()->get();
         $tugas = Tugas::with(['mataKuliah', 'dosen'])->withCount('pengumpulans')->latest()->get();
         $pengumpulans = Pengumpulan::with(['mahasiswa', 'tugas.mataKuliah'])->latest()->get();
@@ -165,8 +167,16 @@ class AdminController extends Controller
             'deskripsi' => 'nullable|string',
         ]);
 
-        MataKuliah::create($validated);
-        return back()->with('success', 'Mata kuliah berhasil ditambahkan.');
+        $prefix = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $validated['kode_mata_kuliah']) ?: 'KLS', 0, 3));
+        do {
+            $kodeGabung = $prefix . strtoupper(Str::random(3));
+        } while (MataKuliah::where('kode_gabung', $kodeGabung)->exists());
+
+        MataKuliah::create([
+            ...$validated,
+            'kode_gabung' => $kodeGabung,
+        ]);
+        return back()->with('success', "Mata kuliah berhasil ditambahkan. Kode gabung kelas: {$kodeGabung}");
     }
 
     public function deleteMataKuliah($id)
@@ -360,6 +370,43 @@ class AdminController extends Controller
         }
 
         return back()->with('success', $msg);
+    }
+
+    public function reports()
+    {
+        $laporans = Laporan::with('user')->latest()->get();
+        $baruCount = $laporans->where('status', 'baru')->count();
+        $diprosesCount = $laporans->where('status', 'diproses')->count();
+        $selesaiCount = $laporans->where('status', 'selesai')->count();
+
+        return view('admin.reports', compact('laporans', 'baruCount', 'diprosesCount', 'selesaiCount'));
+    }
+
+    public function replyReport(Request $request, int $id, FcmService $fcm)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:baru,diproses,selesai',
+            'balasan_admin' => 'required|string',
+        ]);
+
+        $laporan = Laporan::with('user')->findOrFail($id);
+        $laporan->update([
+            'status' => $validated['status'],
+            'balasan_admin' => $validated['balasan_admin'],
+            'replied_at' => now(),
+        ]);
+
+        if ($laporan->user) {
+            $fcm->sendToUser(
+                $laporan->user,
+                'Balasan Admin: ' . $laporan->judul,
+                $validated['balasan_admin'],
+                'umum',
+                (string) $laporan->id
+            );
+        }
+
+        return back()->with('success', 'Balasan laporan berhasil dikirim ke pengguna.');
     }
 
     public function runMigrate()

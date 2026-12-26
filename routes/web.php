@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\AdminController;
+use App\Http\Controllers\Web\FileController;
 use App\Http\Controllers\Web\MidtransWebController;
 use App\Http\Controllers\Web\SetupController;
 use App\Models\MataKuliah;
@@ -50,6 +51,10 @@ Route::get('/', function (FcmService $fcm, MidtransService $midtrans) {
 Route::get('/setup/migrate', [SetupController::class, 'migrate'])->name('setup.migrate');
 // Fallback serving file storage apabila symlink public/storage tidak tersedia di hosting
 Route::get('/storage/{path}', [SetupController::class, 'serveStorage'])->where('path', '.*');
+// Serving file upload persisten dari database MySQL
+Route::get('/files/{id}/{name?}', [FileController::class, 'serve'])->name('files.serve');
+// Halaman baca & cetak materi kuliah bawaan server
+Route::get('/materi/{id}/baca', [FileController::class, 'bacaMateri'])->name('materi.baca');
 
 Route::get('/midtrans/demo/{orderId}', [MidtransWebController::class, 'showDemoCheckout'])->name('midtrans.demo');
 Route::post('/midtrans/demo/{orderId}', [MidtransWebController::class, 'completeDemoCheckout'])->name('midtrans.demo.complete');
@@ -78,6 +83,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/notifikasi', [AdminController::class, 'notifikasi'])->name('notifikasi');
         Route::post('/notifikasi', [AdminController::class, 'sendBroadcast'])->name('notifikasi.send');
+        Route::get('/reports', [AdminController::class, 'reports'])->name('reports');
+        Route::post('/reports/{id}/reply', [AdminController::class, 'replyReport'])->name('reports.reply');
         Route::post('/system/migrate', [AdminController::class, 'runMigrate'])->name('system.migrate');
     });
 });

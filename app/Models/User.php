@@ -42,6 +42,18 @@ class User extends Authenticatable
         return $this->hasMany(MataKuliah::class, 'dosen_id');
     }
 
+    public function kelasDiikuti()
+    {
+        return $this->belongsToMany(MataKuliah::class, 'kelas_mahasiswa', 'mahasiswa_id', 'mata_kuliah_id')
+            ->withPivot('joined_at')
+            ->withTimestamps();
+    }
+
+    public function laporans()
+    {
+        return $this->hasMany(Laporan::class, 'user_id');
+    }
+
     public function tagihans()
     {
         return $this->hasMany(Tagihan::class, 'mahasiswa_id');

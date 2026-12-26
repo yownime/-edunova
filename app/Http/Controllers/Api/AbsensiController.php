@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\AbsensiDetail;
+use App\Models\MataKuliah;
 use App\Services\FcmService;
 use Illuminate\Http\Request;
 
@@ -19,6 +20,13 @@ class AbsensiController extends Controller
             'dosen:id,name',
             'details.mahasiswa:id,name,nim_nidn',
         ])->latest();
+
+        if ($user->role === 'dosen') {
+            $query->where('dosen_id', $user->id);
+        } elseif ($user->role === 'mahasiswa') {
+            $enrolledIds = $user->kelasDiikuti()->pluck('mata_kuliahs.id');
+            $query->whereIn('mata_kuliah_id', $enrolledIds);
+        }
 
         if ($request->filled('mata_kuliah_id')) {
             $query->where('mata_kuliah_id', $request->query('mata_kuliah_id'));
@@ -55,6 +63,11 @@ class AbsensiController extends Controller
             'tanggal' => 'nullable|date',
         ]);
 
+        $mk = MataKuliah::with('mahasiswas')->findOrFail($validated['mata_kuliah_id']);
+        if ($request->user()->role === 'dosen' && $mk->dosen_id !== $request->user()->id) {
+            return response()->json(['message' => 'Anda bukan pengampu mata kuliah ini'], 403);
+        }
+
         $absensi = Absensi::create([
             'mata_kuliah_id' => $validated['mata_kuliah_id'],
             'dosen_id' => $request->user()->id,
@@ -66,13 +79,15 @@ class AbsensiController extends Controller
 
         $absensi->load('mataKuliah');
 
-        $fcm->broadcastByRole(
-            'mahasiswa',
-            'Absensi Dibuka: ' . ($absensi->mataKuliah->nama_mata_kuliah ?? 'Kuliah'),
-            $absensi->judul_sesi . ' sudah dibuka, silakan konfirmasi kehadiran.',
-            'absensi',
-            (string) $absensi->id
-        );
+        if ($mk->mahasiswas->isNotEmpty()) {
+            $fcm->sendToUsers(
+                $mk->mahasiswas,
+                'Absensi Dibuka: ' . $mk->nama_mata_kuliah,
+                $absensi->judul_sesi . ' sudah dibuka, silakan konfirmasi kehadiran.',
+                'absensi',
+                (string) $absensi->id
+            );
+        }
 
         return response()->json([
             'message' => 'Sesi absensi berhasil dibuka',
@@ -106,7 +121,6 @@ class AbsensiController extends Controller
             ]);
         }
 
-        // Dosen / Admin updating a student's attendance status
         $validated = $request->validate([
             'mahasiswa_id' => 'required|exists:users,id',
             'status' => 'required|in:hadir,izin,sakit,alpha',
