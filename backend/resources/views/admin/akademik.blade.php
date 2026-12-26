@@ -62,9 +62,10 @@
             <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
                     <th class="px-4 py-2.5">Kode & Nama</th>
+                    <th class="px-4 py-2.5">Kode Gabung</th>
                     <th class="px-4 py-2.5">Dosen</th>
                     <th class="px-4 py-2.5">Jadwal & SKS</th>
-                    <th class="px-4 py-2.5">Materi / Tugas</th>
+                    <th class="px-4 py-2.5">Materi / Tugas / Mhs</th>
                     <th class="px-4 py-2.5 text-right">Aksi</th>
                 </tr>
             </thead>
@@ -72,9 +73,12 @@
                 @foreach($mataKuliahs as $mk)
                     <tr>
                         <td class="px-4 py-3 font-bold">{{ $mk->kode_mata_kuliah }} — {{ $mk->nama_mata_kuliah }}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-bold">{{ $mk->kode_gabung ?? '-' }}</span>
+                        </td>
                         <td class="px-4 py-3 text-slate-600">{{ $mk->dosen->name ?? '-' }}</td>
                         <td class="px-4 py-3 text-xs text-slate-500">{{ $mk->hari }}, {{ $mk->jam }} • {{ $mk->ruangan }} ({{ $mk->sks }} SKS)</td>
-                        <td class="px-4 py-3 text-xs">{{ $mk->materis_count }} Materi • {{ $mk->tugas_count }} Tugas</td>
+                        <td class="px-4 py-3 text-xs">{{ $mk->materis_count }} Materi • {{ $mk->tugas_count }} Tugas • {{ $mk->mahasiswas_count ?? 0 }} Mhs</td>
                         <td class="px-4 py-3 text-right">
                             <form method="POST" action="{{ route('admin.matkul.delete', $mk->id) }}" onsubmit="return confirm('Hapus mata kuliah ini?')">
                                 @csrf @method('DELETE')

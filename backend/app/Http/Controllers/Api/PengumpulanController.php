@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\MataKuliah;
+use App\Models\FileUpload;
 use App\Models\Pengumpulan;
 use App\Models\Tugas;
 use App\Services\FcmService;
@@ -25,11 +25,32 @@ class PengumpulanController extends Controller
             'file' => 'nullable|file|max:10240',
         ]);
 
-        $filePath = null;
-        if ($request->hasFile('file')) {
-            $stored = $request->file('file')->store('tugas_submissions', 'public');
-            $filePath = asset('storage/' . $stored);
+        $tugas = Tugas::with('dosen')->findOrFail($validated['tugas_id']);
+        $enrolled = $request->user()->kelasDiikuti()->where('mata_kuliah_id', $tugas->mata_kuliah_id)->exists();
+        if (!$enrolled) {
+            return response()->json([
+                'message' => 'Anda belum bergabung di mata kuliah untuk tugas ini.',
+            ], 403);
         }
+
+        $fileUrl = null;
+        if ($request->hasFile('file')) {
+            $uploaded = $request->file('file');
+            $raw = file_get_contents($uploaded->getRealPath());
+            $fileRecord = FileUpload::create([
+                'user_id' => $request->user()->id,
+                'original_name' => $uploaded->getClientOriginalName(),
+                'mime_type' => $uploaded->getMimeType() ?: 'application/octet-stream',
+                'size' => $uploaded->getSize() ?: strlen($raw),
+                'content_b64' => base64_encode($raw),
+            ]);
+            $safeName = rawurlencode($uploaded->getClientOriginalName());
+            $fileUrl = '/files/' . $fileRecord->id . '/' . $safeName;
+        }
+
+        $existingFile = Pengumpulan::where('tugas_id', $validated['tugas_id'])
+            ->where('mahasiswa_id', $request->user()->id)
+            ->value('file_tugas');
 
         $pengumpulan = Pengumpulan::updateOrCreate(
             [
@@ -38,15 +59,12 @@ class PengumpulanController extends Controller
             ],
             [
                 'jawaban' => $validated['jawaban'] ?? null,
-                'file_tugas' => $filePath ?? Pengumpulan::where('tugas_id', $validated['tugas_id'])
-                    ->where('mahasiswa_id', $request->user()->id)
-                    ->value('file_tugas'),
+                'file_tugas' => $fileUrl ?? $existingFile,
                 'status' => 'terkirim',
             ]
         );
 
-        $tugas = Tugas::with('dosen')->find($validated['tugas_id']);
-        if ($tugas && $tugas->dosen) {
+        if ($tugas->dosen) {
             $fcm->sendToUser(
                 $tugas->dosen,
                 'Pengumpulan Tugas Baru',
@@ -56,9 +74,14 @@ class PengumpulanController extends Controller
             );
         }
 
+        $pengumpulan->load('tugas');
+        if (!empty($pengumpulan->file_tugas) && !str_starts_with($pengumpulan->file_tugas, 'http')) {
+            $pengumpulan->file_tugas = rtrim($request->getSchemeAndHttpHost(), '/') . '/' . ltrim($pengumpulan->file_tugas, '/');
+        }
+
         return response()->json([
             'message' => 'Tugas berhasil dikumpulkan',
-            'data' => $pengumpulan->load('tugas'),
+            'data' => $pengumpulan,
         ], 201);
     }
 
@@ -70,10 +93,15 @@ class PengumpulanController extends Controller
             ], 403);
         }
 
+        $baseUrl = $request->getSchemeAndHttpHost();
         $pengumpulan = Pengumpulan::with(['tugas.mataKuliah'])
             ->where('mahasiswa_id', $request->user()->id)
             ->latest()
-            ->get();
+            ->get()
+            ->map(function ($p) use ($baseUrl) {
+                $p->file_tugas = $this->normalizeFileUrl($p->file_tugas, $baseUrl);
+                return $p;
+            });
 
         return response()->json([
             'message' => 'Daftar tugas dan nilai mahasiswa',
@@ -100,9 +128,15 @@ class PengumpulanController extends Controller
             });
         }
 
+        $baseUrl = $request->getSchemeAndHttpHost();
+        $list = $query->get()->map(function ($p) use ($baseUrl) {
+            $p->file_tugas = $this->normalizeFileUrl($p->file_tugas, $baseUrl);
+            return $p;
+        });
+
         return response()->json([
             'message' => 'Daftar pengumpulan mahasiswa',
-            'data' => $query->get(),
+            'data' => $list,
         ]);
     }
 
@@ -152,7 +186,7 @@ class PengumpulanController extends Controller
     public function rekapNilai(Request $request)
     {
         $user = $request->user();
-        $courses = MataKuliah::with('dosen:id,name')->get();
+        $courses = $user->kelasDiikuti()->with('dosen:id,name')->get();
         $submissions = Pengumpulan::with('tugas')
             ->where('mahasiswa_id', $user->id)
             ->get();
@@ -193,6 +227,20 @@ class PengumpulanController extends Controller
                 'mata_kuliah' => $courseGrades,
             ],
         ]);
+    }
+
+    private function normalizeFileUrl(?string $url, string $baseUrl): ?string
+    {
+        if (empty($url)) {
+            return null;
+        }
+        if (preg_match('#^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d+)?(/.*)$#', $url, $m)) {
+            return rtrim($baseUrl, '/') . $m[3];
+        }
+        if (str_starts_with($url, 'http')) {
+            return $url;
+        }
+        return rtrim($baseUrl, '/') . '/' . ltrim($url, '/');
     }
 
     private function toLetterAndPoint(?float $score): array

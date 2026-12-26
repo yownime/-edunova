@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/services/api_service.dart';
@@ -22,6 +27,8 @@ class _TambahMateriScreenState extends State<TambahMateriScreen> {
 
   List<dynamic> _courses = [];
   int? _selectedCourseId;
+  PlatformFile? _selectedFile;
+  bool _pickingFile = false;
   bool _saving = false;
 
   @override
@@ -53,6 +60,35 @@ class _TambahMateriScreenState extends State<TambahMateriScreen> {
     } catch (_) {}
   }
 
+  Future<void> _pickFile() async {
+    setState(() => _pickingFile = true);
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'],
+      );
+      if (!mounted || result.isEmpty) return;
+      final file = result.single;
+      final size = file.lengthSync() ?? await file.length() ?? 0;
+      if (!mounted) return;
+      if (size > 10 * 1024 * 1024) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ukuran file maksimal 10 MB')),
+        );
+        return;
+      }
+      setState(() => _selectedFile = file);
+    } on PlatformException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memilih file: ${e.message ?? e.code}')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingFile = false);
+    }
+  }
+
   Future<void> _unggahMateri() async {
     if (_selectedCourseId == null || _judulController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -63,13 +99,38 @@ class _TambahMateriScreenState extends State<TambahMateriScreen> {
 
     setState(() => _saving = true);
     try {
-      await ApiService.instance.post('/materi', {
-        'mata_kuliah_id': _selectedCourseId,
+      final fields = <String, String>{
+        'mata_kuliah_id': _selectedCourseId.toString(),
         'judul': _judulController.text.trim(),
         'deskripsi': _deskripsiController.text.trim(),
-        'pertemuan': int.tryParse(_pertemuanController.text.trim()) ?? 1,
+        'pertemuan': (int.tryParse(_pertemuanController.text.trim()) ?? 1).toString(),
         'link_url': _linkController.text.trim(),
-      });
+      };
+
+      if (_selectedFile != null) {
+        File? ioFile;
+        Uint8List? bytes;
+        if (!kIsWeb && _selectedFile!.path != null) {
+          ioFile = File(_selectedFile!.path!);
+        } else {
+          bytes = await _selectedFile!.readAsBytes();
+        }
+        await ApiService.instance.postMultipart(
+          '/materi',
+          fields: fields,
+          file: ioFile,
+          fileBytes: bytes,
+          fileName: _selectedFile!.name,
+        );
+      } else {
+        await ApiService.instance.post('/materi', {
+          'mata_kuliah_id': _selectedCourseId,
+          'judul': _judulController.text.trim(),
+          'deskripsi': _deskripsiController.text.trim(),
+          'pertemuan': int.tryParse(_pertemuanController.text.trim()) ?? 1,
+          'link_url': _linkController.text.trim(),
+        });
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -135,6 +196,29 @@ class _TambahMateriScreenState extends State<TambahMateriScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (_courses.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF4E5),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.orange.shade300),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.info_outline_rounded, color: Colors.orange),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Anda belum memiliki kelas. Buat kelas terlebih dahulu di menu Manajemen Kelas.',
+                                  style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       DropdownButtonFormField<int>(
                         initialValue: _selectedCourseId,
                         decoration: const InputDecoration(
@@ -170,9 +254,64 @@ class _TambahMateriScreenState extends State<TambahMateriScreen> {
                       ),
                       const SizedBox(height: 16),
                       CustomTextField(
-                        label: 'Link Materi / PDF URL',
-                        hint: 'https://...',
+                        label: 'Link Materi / URL Eksternal (Opsional)',
+                        hint: 'https://... atau unggah file di bawah',
                         controller: _linkController,
+                      ),
+                      const SizedBox(height: 14),
+                      InkWell(
+                        onTap: _pickingFile ? null : _pickFile,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: _selectedFile != null
+                                  ? AppColors.statusGreen
+                                  : Colors.blueGrey.shade200,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _selectedFile != null
+                                    ? Icons.check_circle_rounded
+                                    : Icons.upload_file_rounded,
+                                color: _selectedFile != null
+                                    ? AppColors.statusGreen
+                                    : AppColors.buttonPrimary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  _selectedFile != null
+                                      ? _selectedFile!.name
+                                      : 'Lampiran File Materi (PDF / PPT / DOCX, maks 10 MB)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13,
+                                    fontWeight: _selectedFile != null
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: AppColors.onboardingTitle,
+                                  ),
+                                ),
+                              ),
+                              if (_selectedFile != null)
+                                IconButton(
+                                  onPressed: () =>
+                                      setState(() => _selectedFile = null),
+                                  icon: const Icon(Icons.close, size: 18),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       CustomTextField(

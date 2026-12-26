@@ -11,6 +11,7 @@ class MataKuliah extends Model
     protected $fillable = [
         'nama_mata_kuliah',
         'kode_mata_kuliah',
+        'kode_gabung',
         'deskripsi',
         'sks',
         'hari',
@@ -23,6 +24,13 @@ class MataKuliah extends Model
     public function dosen()
     {
         return $this->belongsTo(User::class, 'dosen_id');
+    }
+
+    public function mahasiswas()
+    {
+        return $this->belongsToMany(User::class, 'kelas_mahasiswa', 'mata_kuliah_id', 'mahasiswa_id')
+            ->withPivot('joined_at')
+            ->withTimestamps();
     }
 
     public function materis()

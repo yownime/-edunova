@@ -5,6 +5,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../absensi/screens/absensi_mahasiswa_screen.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../kelas/screens/gabung_kelas_screen.dart';
 import '../../materi/screens/materi_screen.dart';
 import '../../notifikasi/screens/notifikasi_screen.dart';
 import '../../pembayaran/screens/pembayaran_ukt_screen.dart';
@@ -358,18 +359,82 @@ class _HomeScreenState extends State<HomeScreen> {
 
             const SizedBox(height: 20),
 
-            Text(
-              'Daftar Mata Kuliah',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-                color: AppColors.onboardingTitle,
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Kelas Saya',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.onboardingTitle,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final changed = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const GabungKelasScreen(),
+                      ),
+                    );
+                    if (changed == true) _loadDashboard();
+                  },
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                  label: const Text('Gabung Kelas'),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
 
             if (!_loading && _jadwal.isEmpty)
-              _emptyCard('Belum ada jadwal mata kuliah.')
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.cardBg,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Anda belum bergabung ke kelas mana pun.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: AppColors.onboardingTitle,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Masukkan Kode Gabung dari dosen atau pilih kelas di katalog untuk melihat jadwal, materi, dan tugas.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        color: AppColors.onboardingSubtitle,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        final changed = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const GabungKelasScreen(),
+                          ),
+                        );
+                        if (changed == true) _loadDashboard();
+                      },
+                      icon: const Icon(Icons.login_rounded, size: 18),
+                      label: const Text('Gabung Kelas Sekarang'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.buttonPrimary,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              )
             else
               ..._jadwal.map((mk) {
                 final dosen = mk['dosen'] as Map<String, dynamic>?;

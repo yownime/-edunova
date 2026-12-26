@@ -31,6 +31,18 @@ class FcmService
         ]);
     }
 
+    public function sendToUsers(iterable $users, string $judul, string $pesan, string $tipe = 'umum', ?string $dataId = null): int
+    {
+        $sent = 0;
+        foreach ($users as $user) {
+            $notif = $this->sendToUser($user, $judul, $pesan, $tipe, $dataId);
+            if ($notif->fcm_sent) {
+                $sent++;
+            }
+        }
+        return $sent;
+    }
+
     public function broadcastByRole(string $targetRole, string $judul, string $pesan, string $tipe = 'umum', ?string $dataId = null): array
     {
         $query = User::query()->whereNotNull('fcm_token')->where('fcm_token', '!=', '');

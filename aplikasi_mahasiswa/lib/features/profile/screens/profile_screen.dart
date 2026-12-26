@@ -6,6 +6,7 @@ import '../../../core/services/fcm_service.dart';
 import '../../../core/services/google_auth_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/screens/login_screen.dart';
+import '../../kelas/screens/gabung_kelas_screen.dart';
 import '../../materi/screens/materi_screen.dart';
 import '../../notifikasi/screens/notifikasi_screen.dart';
 import '../../pembayaran/screens/pembayaran_ukt_screen.dart';
@@ -166,6 +167,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 );
                 if (updated == true && mounted) setState(() {});
               },
+            ),
+            const SizedBox(height: 12),
+            _menu(
+              icon: Icons.class_outlined,
+              title: 'Gabung & Ambil Kelas',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const GabungKelasScreen()),
+              ),
             ),
             const SizedBox(height: 12),
             _menu(

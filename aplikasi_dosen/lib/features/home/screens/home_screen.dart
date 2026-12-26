@@ -256,7 +256,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             description:
                                 m['deskripsi']?.toString() ??
                                 'Materi perkuliahan.',
-                            linkUrl: m['link_url']?.toString(),
+                            linkUrl:
+                                (m['download_url'] ??
+                                        m['file_path'] ??
+                                        m['link_url'])
+                                    ?.toString(),
                           ),
                         ),
                       );

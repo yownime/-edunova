@@ -63,10 +63,20 @@ class _MateriScreenState extends State<MateriScreen> {
   }
 
   Future<void> _openMaterialLink(String? url) async {
-    if (url == null || url.isEmpty) return;
-    final uri = Uri.tryParse(url);
+    final resolved = ApiService.instance.resolveAssetUrl(url);
+    final uri = resolved != null ? Uri.tryParse(resolved) : null;
     if (uri != null) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+      try {
+        final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (ok) return;
+      } catch (_) {}
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Materi belum memiliki tautan atau tidak dapat dibuka.'),
+        ),
+      );
     }
   }
 
@@ -116,17 +126,34 @@ class _MateriScreenState extends State<MateriScreen> {
                     ? const Center(child: CircularProgressIndicator())
                     : RefreshIndicator(
                         onRefresh: _loadMateri,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(24),
-                          itemCount: _items.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 12),
-                          itemBuilder: (context, index) {
-                            final m = _items[index];
-                            final mk =
-                                m['mata_kuliah'] as Map<String, dynamic>?;
-                            final link =
-                                (m['file_path'] ?? m['link_url'])?.toString();
+                        child: _items.isEmpty
+                            ? ListView(
+                                padding: const EdgeInsets.all(24),
+                                children: [
+                                  Text(
+                                    'Belum ada materi untuk kelas Anda. Pastikan Anda sudah bergabung ke mata kuliah di menu Gabung Kelas.',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      color: AppColors.onboardingSubtitle,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.all(24),
+                                itemCount: _items.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(height: 12),
+                                itemBuilder: (context, index) {
+                                  final m = _items[index];
+                                  final mk =
+                                      m['mata_kuliah'] as Map<String, dynamic>?;
+                                  final link = ApiService.instance
+                                      .resolveAssetUrl(
+                                        (m['download_url'] ??
+                                                m['file_path'] ??
+                                                m['link_url'])
+                                            ?.toString(),
+                                      );
                             final courseName =
                                 mk?['nama_mata_kuliah']?.toString() ??
                                 'Mata Kuliah';

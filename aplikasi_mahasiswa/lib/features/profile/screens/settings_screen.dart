@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/services/api_service.dart';
@@ -15,6 +16,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _notificationEnabled = true;
+  String _selectedLanguage = 'Indonesia';
 
   void _showLogoutDialog() {
     showDialog(
@@ -191,11 +193,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _buildSettingCard(
                   icon: Icons.language_rounded,
                   title: 'Bahasa',
-                  subtitle: 'Indonesia',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Pilihan Bahasa: Indonesia')),
+                  subtitle: _selectedLanguage,
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final picked = await showDialog<String>(
+                      context: context,
+                      builder: (ctx) => SimpleDialog(
+                        title: const Text('Pilih Bahasa Aplikasi'),
+                        children: [
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(ctx, 'Indonesia'),
+                            child: const Text('Indonesia (Default)'),
+                          ),
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(ctx, 'English'),
+                            child: const Text('English'),
+                          ),
+                        ],
+                      ),
                     );
+                    if (picked != null && mounted) {
+                      setState(() => _selectedLanguage = picked);
+                      messenger.showSnackBar(
+                        SnackBar(content: Text('Bahasa diatur ke $picked')),
+                      );
+                    }
                   },
                 ),
                 const SizedBox(height: 12),
@@ -203,11 +225,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 // 3. Keamanan
                 _buildSettingCard(
                   icon: Icons.lock_rounded,
-                  title: 'Keamanan',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Menu Keamanan Akun')),
+                  title: 'Keamanan & Reset Kata Sandi',
+                  subtitle: 'Kirim tautan ubah kata sandi ke email akun Anda',
+                  onTap: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final email =
+                        ApiService.instance.currentUser?['email']?.toString() ??
+                        '';
+                    if (email.isEmpty) return;
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Keamanan Akun'),
+                        content: Text(
+                          'Kirim tautan reset kata sandi Firebase Auth ke $email?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: const Text('Batal'),
+                          ),
+                          ElevatedButton(
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Kirim Email'),
+                          ),
+                        ],
+                      ),
                     );
+                    if (confirm == true) {
+                      try {
+                        await FirebaseAuth.instance.sendPasswordResetEmail(
+                          email: email,
+                        );
+                        if (mounted) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Tautan reset kata sandi dikirim ke $email',
+                              ),
+                              backgroundColor: AppColors.statusGreen,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Akun Google atau email belum terdaftar untuk reset sandi: $e',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                    }
                   },
                 ),
                 const SizedBox(height: 12),

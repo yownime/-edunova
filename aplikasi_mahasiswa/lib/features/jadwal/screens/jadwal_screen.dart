@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../kelas/screens/gabung_kelas_screen.dart';
 
 class JadwalScreen extends StatefulWidget {
   final bool showBackButton;
@@ -85,6 +86,20 @@ class _JadwalScreenState extends State<JadwalScreen> {
                         color: AppColors.onboardingTitle,
                       ),
                     ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final changed = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const GabungKelasScreen(),
+                          ),
+                        );
+                        if (changed == true) _loadJadwal();
+                      },
+                      icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                      label: const Text('Gabung'),
+                    ),
                   ],
                 ),
               ),
@@ -149,7 +164,9 @@ class _JadwalScreenState extends State<JadwalScreen> {
                                 padding: const EdgeInsets.all(24),
                                 children: [
                                   Text(
-                                    'Tidak ada jadwal kuliah pada hari $selectedDay.',
+                                    _allJadwal.isEmpty
+                                        ? 'Anda belum bergabung ke mata kuliah mana pun. Tekan + Gabung di kanan atas.'
+                                        : 'Tidak ada jadwal kuliah pada hari $selectedDay.',
                                     style: GoogleFonts.plusJakartaSans(
                                       color: AppColors.onboardingSubtitle,
                                     ),

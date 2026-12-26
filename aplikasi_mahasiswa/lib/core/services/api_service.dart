@@ -44,6 +44,39 @@ class ApiService {
       ? _customBaseUrl!
       : defaultBaseUrl;
 
+  String get serverOrigin => baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
+
+  String? resolveAssetUrl(String? raw) {
+    if (raw == null) return null;
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+
+    final lower = trimmed.toLowerCase();
+    if (lower.contains('edunova.ac.id')) return null;
+
+    if (trimmed.startsWith('/')) {
+      return '$serverOrigin$trimmed';
+    }
+
+    final parsed = Uri.tryParse(trimmed);
+    if (parsed != null && parsed.hasScheme) {
+      const legacyHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
+      if (legacyHosts.contains(parsed.host)) {
+        final origin = Uri.parse(serverOrigin);
+        return parsed
+            .replace(
+              scheme: origin.scheme,
+              host: origin.host,
+              port: origin.hasPort ? origin.port : null,
+            )
+            .toString();
+      }
+      return trimmed;
+    }
+
+    return '$serverOrigin/$trimmed';
+  }
+
   String? get token => _token;
   Map<String, dynamic>? get currentUser => _user;
   bool get isLoggedIn => _token != null && _token!.isNotEmpty;
@@ -151,6 +184,14 @@ class ApiService {
     final uri = Uri.parse('$baseUrl$path');
     final resp = await http
         .put(uri, headers: _headers(), body: jsonEncode(body))
+        .timeout(const Duration(seconds: 15));
+    return _handleResponse(resp);
+  }
+
+  Future<dynamic> delete(String path) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final resp = await http
+        .delete(uri, headers: _headers(jsonBody: false))
         .timeout(const Duration(seconds: 15));
     return _handleResponse(resp);
   }

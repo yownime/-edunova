@@ -309,21 +309,39 @@ class _NilaiScreenState extends State<NilaiScreen> {
                                             ),
                                           ),
                                         ],
-                                        if (sub['file_tugas'] != null &&
-                                            sub['file_tugas']
-                                                .toString()
-                                                .isNotEmpty) ...[
+                                        if (ApiService.instance.resolveAssetUrl(
+                                                sub['file_tugas']?.toString(),
+                                              ) !=
+                                              null) ...[
                                           const SizedBox(height: 6),
                                           InkWell(
                                             onTap: () async {
-                                              final uri = Uri.tryParse(
-                                                sub['file_tugas'].toString(),
-                                              );
+                                              final resolved = ApiService.instance
+                                                  .resolveAssetUrl(
+                                                    sub['file_tugas']?.toString(),
+                                                  );
+                                              final uri = resolved != null
+                                                  ? Uri.tryParse(resolved)
+                                                  : null;
                                               if (uri != null) {
-                                                await launchUrl(
-                                                  uri,
-                                                  mode: LaunchMode
-                                                      .externalApplication,
+                                                try {
+                                                  final ok = await launchUrl(
+                                                    uri,
+                                                    mode: LaunchMode
+                                                        .externalApplication,
+                                                  );
+                                                  if (ok) return;
+                                                } catch (_) {}
+                                              }
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                      'Lampiran gagal dibuka. Pastikan aplikasi pembuka file/browser tersedia.',
+                                                    ),
+                                                  ),
                                                 );
                                               }
                                             },

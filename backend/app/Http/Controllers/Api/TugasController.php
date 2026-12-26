@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\MataKuliah;
+use App\Models\Pengumpulan;
 use App\Models\Tugas;
 use App\Services\FcmService;
 use Illuminate\Http\Request;
@@ -12,21 +14,34 @@ class TugasController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $tugas = Tugas::with(['mataKuliah:id,nama_mata_kuliah,kode_mata_kuliah', 'dosen:id,name'])
+        $query = Tugas::with(['mataKuliah:id,nama_mata_kuliah,kode_mata_kuliah', 'dosen:id,name'])
             ->withCount('pengumpulans')
-            ->latest()
-            ->get();
+            ->latest();
+
+        if ($user->role === 'dosen') {
+            $query->where('dosen_id', $user->id);
+        } elseif ($user->role === 'mahasiswa') {
+            $enrolledIds = $user->kelasDiikuti()->pluck('mata_kuliahs.id');
+            $query->whereIn('mata_kuliah_id', $enrolledIds);
+        }
+
+        $tugas = $query->get();
 
         if ($user && $user->role === 'mahasiswa') {
             $submissions = $tugas->isEmpty()
                 ? collect()
-                : \App\Models\Pengumpulan::where('mahasiswa_id', $user->id)
+                : Pengumpulan::where('mahasiswa_id', $user->id)
                     ->whereIn('tugas_id', $tugas->pluck('id'))
                     ->get()
                     ->keyBy('tugas_id');
 
-            $tugas->transform(function ($item) use ($submissions) {
-                $item->setAttribute('pengumpulan_saya', $submissions->get($item->id));
+            $baseUrl = $request->getSchemeAndHttpHost();
+            $tugas->transform(function ($item) use ($submissions, $baseUrl) {
+                $sub = $submissions->get($item->id);
+                if ($sub && !empty($sub->file_tugas) && !str_starts_with($sub->file_tugas, 'http')) {
+                    $sub->file_tugas = rtrim($baseUrl, '/') . '/' . ltrim($sub->file_tugas, '/');
+                }
+                $item->setAttribute('pengumpulan_saya', $sub);
                 return $item;
             });
         }
@@ -52,6 +67,11 @@ class TugasController extends Controller
             'mata_kuliah_id' => 'required|exists:mata_kuliahs,id',
         ]);
 
+        $mk = MataKuliah::with('mahasiswas')->findOrFail($validated['mata_kuliah_id']);
+        if ($request->user()->role === 'dosen' && $mk->dosen_id !== $request->user()->id) {
+            return response()->json(['message' => 'Anda bukan pengampu mata kuliah ini'], 403);
+        }
+
         $tugas = Tugas::create([
             ...$validated,
             'dosen_id' => $request->user()->id,
@@ -60,13 +80,15 @@ class TugasController extends Controller
 
         $tugas->load(['mataKuliah', 'dosen:id,name']);
 
-        $fcm->broadcastByRole(
-            'mahasiswa',
-            'Tugas Baru: ' . $tugas->judul,
-            ($tugas->mataKuliah->nama_mata_kuliah ?? 'Mata Kuliah') . ' • Tenggat ' . $tugas->deadline,
-            'tugas',
-            (string) $tugas->id
-        );
+        if ($mk->mahasiswas->isNotEmpty()) {
+            $fcm->sendToUsers(
+                $mk->mahasiswas,
+                'Tugas Baru: ' . $tugas->judul,
+                $mk->nama_mata_kuliah . ' • Tenggat ' . $tugas->deadline,
+                'tugas',
+                (string) $tugas->id
+            );
+        }
 
         return response()->json([
             'message' => 'Tugas berhasil ditambahkan',

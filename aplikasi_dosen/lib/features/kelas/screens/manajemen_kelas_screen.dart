@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/services/api_service.dart';
@@ -141,7 +142,7 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
                                   Padding(
                                     padding: const EdgeInsets.all(24),
                                     child: Text(
-                                      'Belum ada mata kuliah. Tekan + untuk membuat kelas baru.',
+                                      'Belum ada kelas yang Anda ampu. Tekan + di kanan atas atau tombol Tambah Kelas Baru, lalu bagikan Kode Gabung ke mahasiswa.',
                                       style: GoogleFonts.plusJakartaSans(
                                         color: AppColors.onboardingSubtitle,
                                       ),
@@ -171,6 +172,9 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
                                   final ruangan =
                                       c['ruangan']?.toString() ?? '-';
                                   final sks = c['sks'] ?? 3;
+                                  final kodeGabung =
+                                      c['kode_gabung']?.toString() ?? '-';
+                                  final mhsCount = c['mahasiswas_count'] ?? 0;
 
                                   return InkWell(
                                     onTap: () {
@@ -232,6 +236,96 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
                                                         color: AppColors
                                                             .onboardingSubtitle,
                                                       ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  crossAxisAlignment:
+                                                      WrapCrossAlignment.center,
+                                                  children: [
+                                                    InkWell(
+                                                      onTap: () async {
+                                                        await Clipboard.setData(
+                                                          ClipboardData(
+                                                            text: kodeGabung,
+                                                          ),
+                                                        );
+                                                        if (context.mounted) {
+                                                          ScaffoldMessenger.of(
+                                                            context,
+                                                          ).showSnackBar(
+                                                            SnackBar(
+                                                              content: Text(
+                                                                'Kode kelas $kodeGabung disalin!',
+                                                              ),
+                                                            ),
+                                                          );
+                                                        }
+                                                      },
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            6,
+                                                          ),
+                                                      child: Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 3,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: AppColors
+                                                              .buttonPrimary
+                                                              .withValues(
+                                                                alpha: 0.1,
+                                                              ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                6,
+                                                              ),
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Text(
+                                                              'Kode: $kodeGabung',
+                                                              style:
+                                                                  GoogleFonts.plusJakartaSans(
+                                                                    fontSize:
+                                                                        11,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
+                                                                    color: AppColors
+                                                                        .buttonPrimary,
+                                                                  ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 4,
+                                                            ),
+                                                            const Icon(
+                                                              Icons.copy_rounded,
+                                                              size: 12,
+                                                              color: AppColors
+                                                                  .buttonPrimary,
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    Text(
+                                                      '• $mhsCount Mahasiswa',
+                                                      style:
+                                                          GoogleFonts.plusJakartaSans(
+                                                            fontSize: 11,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: AppColors
+                                                                .statusGreen,
+                                                          ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ],
                                             ),

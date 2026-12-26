@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
 import 'tambah_materi_screen.dart';
 
@@ -158,15 +159,32 @@ class DetailMateriDosenScreen extends StatelessWidget {
                                 height: 1.5,
                               ),
                             ),
-                            if (linkUrl != null && linkUrl!.isNotEmpty) ...[
+                            if (ApiService.instance.resolveAssetUrl(linkUrl) !=
+                                null) ...[
                               const SizedBox(height: 14),
                               OutlinedButton.icon(
                                 onPressed: () async {
-                                  final uri = Uri.tryParse(linkUrl!);
+                                  final resolved = ApiService.instance
+                                      .resolveAssetUrl(linkUrl);
+                                  final uri = resolved != null
+                                      ? Uri.tryParse(resolved)
+                                      : null;
                                   if (uri != null) {
-                                    await launchUrl(
-                                      uri,
-                                      mode: LaunchMode.externalApplication,
+                                    try {
+                                      final ok = await launchUrl(
+                                        uri,
+                                        mode: LaunchMode.externalApplication,
+                                      );
+                                      if (ok) return;
+                                    } catch (_) {}
+                                  }
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Tidak dapat membuka tautan materi. Periksa koneksi internet atau browser Anda.',
+                                        ),
+                                      ),
                                     );
                                   }
                                 },

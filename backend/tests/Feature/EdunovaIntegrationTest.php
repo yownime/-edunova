@@ -6,6 +6,7 @@ use App\Models\MataKuliah;
 use App\Models\Tagihan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class EdunovaIntegrationTest extends TestCase
@@ -31,6 +32,7 @@ class EdunovaIntegrationTest extends TestCase
         $this->get('/admin/akademik')->assertOk()->assertSee('Manajemen Akademik');
         $this->get('/admin/pembayaran')->assertOk()->assertSee('Midtrans');
         $this->get('/admin/notifikasi')->assertOk()->assertSee('Push Notification Center');
+        $this->get('/admin/reports')->assertOk()->assertSee('Laporan & Pesan Bantuan Pengguna', false);
 
         // Test remote setup migrate trigger protection
         config(['services.deploy.setup_key' => 'secret-test-key']);
@@ -68,7 +70,18 @@ class EdunovaIntegrationTest extends TestCase
         $mhsSync->assertOk()->assertJsonPath('user.role', 'mahasiswa');
         $mhsToken = $mhsSync->json('token');
 
-        // 3. Dosen creates course, material, task
+        // 3. New Dosen & Mahasiswa initially have 0 scoped classes
+        $this->withToken($dosenToken)->getJson('/api/mata-kuliah')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($mhsToken)->getJson('/api/mata-kuliah')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Dosen creates course, material, task
+        $this->app['auth']->forgetGuards();
         $mkResp = $this->withToken($dosenToken)->postJson('/api/mata-kuliah', [
             'nama_mata_kuliah' => 'Pemrograman Mobile',
             'kode_mata_kuliah' => 'SI599',
@@ -77,8 +90,18 @@ class EdunovaIntegrationTest extends TestCase
             'jam' => '09.00 - 11.00',
             'ruangan' => 'Lab 3',
         ]);
-        $mkResp->assertCreated();
+        $mkResp->assertCreated()->assertJsonStructure(['data' => ['id', 'kode_gabung']]);
         $mkId = $mkResp->json('data.id');
+        $kodeGabung = $mkResp->json('data.kode_gabung');
+
+        $materiResp = $this->withToken($dosenToken)->postJson('/api/materi', [
+            'mata_kuliah_id' => $mkId,
+            'judul' => 'Pengenalan Flutter',
+            'deskripsi' => 'Isi materi lengkap untuk halaman baca.',
+            'pertemuan' => 1,
+        ]);
+        $materiResp->assertCreated();
+        $materiId = $materiResp->json('data.id');
 
         $tugasResp = $this->withToken($dosenToken)->postJson('/api/tugas', [
             'judul' => 'Tugas Integrasi',
@@ -89,14 +112,71 @@ class EdunovaIntegrationTest extends TestCase
         $tugasResp->assertCreated();
         $tugasId = $tugasResp->json('data.id');
 
-        // 4. Mahasiswa submits task & Dosen grades it
+        // 3b. Mahasiswa cannot submit before joining class, then joins via kode_gabung
         $this->app['auth']->forgetGuards();
-        $subResp = $this->withToken($mhsToken)->postJson('/api/pengumpulan', [
+        $this->withToken($mhsToken)->postJson('/api/pengumpulan', [
+            'tugas_id' => $tugasId,
+            'jawaban' => 'Belum gabung kelas',
+        ])->assertForbidden();
+
+        $this->withToken($mhsToken)->getJson('/api/mata-kuliah/tersedia')
+            ->assertOk()
+            ->assertJsonFragment(['kode_gabung' => $kodeGabung]);
+
+        $this->withToken($mhsToken)->postJson('/api/mata-kuliah/join', [
+            'kode_gabung' => $kodeGabung,
+        ])->assertCreated();
+
+        $this->withToken($mhsToken)->getJson('/api/mata-kuliah')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        // Built-in material reader works without external domain errors
+        $this->get("/materi/{$materiId}/baca")
+            ->assertOk()
+            ->assertSee('Pengenalan Flutter');
+
+        // 4. Mahasiswa submits task with file stored persistently in DB & Dosen downloads + grades it
+        $this->app['auth']->forgetGuards();
+        $fakePdf = UploadedFile::fake()->create('jawaban_test.pdf', 12, 'application/pdf');
+        $subResp = $this->withToken($mhsToken)->post('/api/pengumpulan', [
             'tugas_id' => $tugasId,
             'jawaban' => 'Sudah dikerjakan dengan baik',
+            'file' => $fakePdf,
         ]);
         $subResp->assertCreated();
         $subId = $subResp->json('data.id');
+        $fileUrl = $subResp->json('data.file_tugas');
+        $this->assertNotEmpty($fileUrl);
+        $filePath = parse_url($fileUrl, PHP_URL_PATH);
+        $this->get($filePath)->assertOk();
+
+        // 4b. User sends report/help message & Admin replies
+        $laporanResp = $this->withToken($mhsToken)->postJson('/api/laporan', [
+            'judul' => 'Kendala Download',
+            'kategori' => 'bug',
+            'pesan' => 'Mohon bantu cek akses materi.',
+        ]);
+        $laporanResp->assertCreated();
+        $laporanId = $laporanResp->json('data.id');
+
+        $this->withToken($mhsToken)->getJson('/api/laporan')
+            ->assertOk()
+            ->assertJsonFragment(['judul' => 'Kendala Download']);
+
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($admin)->post("/admin/reports/{$laporanId}/reply", [
+            'status' => 'selesai',
+            'balasan_admin' => 'Sudah diperbaiki, silakan coba kembali.',
+        ])->assertRedirect();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($mhsToken)->getJson('/api/laporan')
+            ->assertOk()
+            ->assertJsonFragment([
+                'status' => 'selesai',
+                'balasan_admin' => 'Sudah diperbaiki, silakan coba kembali.',
+            ]);
 
         $this->app['auth']->forgetGuards();
         $gradeResp = $this->withToken($dosenToken)->putJson("/api/pengumpulan/{$subId}/nilai", [
