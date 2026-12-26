@@ -312,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 24),
 
             Text(
-              'Pengumuman Kampus & Dosen',
+              'Pengumuman Kelas',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
@@ -324,17 +324,25 @@ class _HomeScreenState extends State<HomeScreen> {
             if (_loading)
               const Center(child: CircularProgressIndicator())
             else if (_pengumuman.isEmpty)
-              _emptyCard('Belum ada pengumuman terbaru.')
+              _emptyCard('Belum ada pengumuman dari kelas yang Anda ikuti.')
             else
               ..._pengumuman.map((p) {
                 final mk = p['mata_kuliah'] as Map<String, dynamic>?;
                 return Container(
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
-                    color: AppColors.cardBg,
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF203A82).withValues(alpha: 0.04),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
