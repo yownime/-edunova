@@ -48,6 +48,73 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  Future<void> _showErrorDialog({
+    required String title,
+    required String message,
+  }) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.statusRed.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.gpp_bad_rounded,
+                color: AppColors.statusRed,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onboardingTitle,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13.5,
+            height: 1.45,
+            color: AppColors.onboardingSubtitle,
+          ),
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.buttonPrimary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                'Mengerti',
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _mapAuthError(FirebaseAuthException e) {
     switch (e.code) {
       case 'invalid-email':
@@ -153,8 +220,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
         if (fsRole != null && fsRole != 'dosen') {
           await FirebaseAuth.instance.signOut();
-          _showMessage(
-            'Akun ini khusus mahasiswa. Silakan login di aplikasi mahasiswa.',
+          await _showErrorDialog(
+            title: 'Akses Ditolak (Akun Mahasiswa)',
+            message:
+                'Akun ini khusus Mahasiswa. Silakan login melalui Aplikasi Edunova Mahasiswa.',
           );
           return;
         }
@@ -187,15 +256,23 @@ class _LoginScreenState extends State<LoginScreen> {
         );
         if (user['role'] != 'dosen' && user['role'] != 'admin') {
           await ApiService.instance.clearSession();
-          _showMessage(
-            'Akun ini khusus mahasiswa. Silakan login di aplikasi mahasiswa.',
+          await _showErrorDialog(
+            title: 'Akses Ditolak (Akun Mahasiswa)',
+            message:
+                'Akun ini khusus Mahasiswa. Silakan login melalui Aplikasi Edunova Mahasiswa.',
           );
           return;
         }
         _goToHome();
       }
     } on ApiException catch (e) {
-      _showMessage(e.message);
+      await GoogleAuthService.instance.signOut();
+      await _showErrorDialog(
+        title: e.statusCode == 403
+            ? 'Akses Ditolak (Akun Mahasiswa)'
+            : 'Login Gagal',
+        message: e.message,
+      );
     } catch (e) {
       _showMessage('Gagal terhubung ke server: $e');
     } finally {
@@ -221,8 +298,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (existingRole != null && existingRole != 'dosen') {
         await GoogleAuthService.instance.signOut();
-        _showMessage(
-          'Akun Google ini terdaftar sebagai mahasiswa. Silakan login di aplikasi mahasiswa.',
+        await _showErrorDialog(
+          title: 'Akses Ditolak (Akun Mahasiswa)',
+          message:
+              'Akun Google ini terdaftar sebagai Mahasiswa. Silakan login melalui Aplikasi Edunova Mahasiswa.',
         );
         return;
       }
@@ -252,7 +331,12 @@ class _LoginScreenState extends State<LoginScreen> {
       _showMessage(_mapAuthError(e));
     } on ApiException catch (e) {
       await GoogleAuthService.instance.signOut();
-      _showMessage(e.message);
+      await _showErrorDialog(
+        title: e.statusCode == 403
+            ? 'Akses Ditolak (Akun Mahasiswa)'
+            : 'Login Gagal',
+        message: e.message,
+      );
     } catch (e) {
       _showMessage('Google Sign-In gagal: $e');
     } finally {

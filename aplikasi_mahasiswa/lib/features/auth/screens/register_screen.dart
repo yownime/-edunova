@@ -43,6 +43,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  Future<void> _showErrorDialog({
+    required String title,
+    required String message,
+  }) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.gpp_bad_rounded, color: AppColors.statusRed),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.onboardingTitle,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          message,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13.5,
+            color: AppColors.onboardingSubtitle,
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.buttonPrimary,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Mengerti'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _onRegisterPressed() async {
     if (_isLoading) return;
 
@@ -114,13 +160,30 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final credential = await GoogleAuthService.instance.signInWithGoogle();
       final fbUser = credential.user!;
 
-      await FirebaseFirestore.instance.collection('users').doc(fbUser.uid).set({
-        'email': fbUser.email ?? '',
-        'nama': fbUser.displayName ?? 'Mahasiswa Edunova',
-        'role': 'mahasiswa',
-        'authProvider': 'google',
-        'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final docRef = FirebaseFirestore.instance
+          .collection('users')
+          .doc(fbUser.uid);
+      final existing = await docRef.get();
+      final existingRole = existing.data()?['role'] as String?;
+      if (existingRole != null && existingRole != 'mahasiswa') {
+        await GoogleAuthService.instance.signOut();
+        await _showErrorDialog(
+          title: 'Akses Ditolak (Akun Dosen)',
+          message:
+              'Akun Google ini terdaftar sebagai Dosen. Silakan masuk melalui Aplikasi Edunova Dosen.',
+        );
+        return;
+      }
+
+      if (!existing.exists) {
+        await docRef.set({
+          'email': fbUser.email ?? '',
+          'nama': fbUser.displayName ?? 'Mahasiswa Edunova',
+          'role': 'mahasiswa',
+          'authProvider': 'google',
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      }
 
       await ApiService.instance.syncFirebaseUser(
         firebaseUid: fbUser.uid,
@@ -137,8 +200,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
         MaterialPageRoute(builder: (_) => const MainNavigationScreen()),
         (route) => false,
       );
+    } on ApiException catch (e) {
+      await GoogleAuthService.instance.signOut();
+      await _showErrorDialog(
+        title: e.statusCode == 403 ? 'Akses Ditolak (Akun Dosen)' : 'Daftar Gagal',
+        message: e.message,
+      );
     } catch (e) {
-      _showMessage('Daftar Google gagal: $e');
+      await GoogleAuthService.instance.signOut();
+      await _showErrorDialog(
+        title: 'Daftar Google Gagal',
+        message: '$e',
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
