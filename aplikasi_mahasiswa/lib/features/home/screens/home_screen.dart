@@ -325,8 +325,9 @@ class _HomeScreenState extends State<HomeScreen> {
             else if (_pengumuman.isEmpty)
               _emptyCard('Belum ada pengumuman terbaru.')
             else
-              ..._pengumuman.map(
-                (p) => Container(
+              ..._pengumuman.map((p) {
+                final mk = p['mata_kuliah'] as Map<String, dynamic>?;
+                return Container(
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
@@ -337,6 +338,29 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (mk != null) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.buttonPrimary.withValues(
+                              alpha: 0.1,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${mk['kode_mata_kuliah']} • ${mk['nama_mata_kuliah']}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.buttonPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
                       Text(
                         p['judul']?.toString() ?? '-',
                         style: GoogleFonts.plusJakartaSans(
@@ -354,8 +378,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                   ),
-                ),
-              ),
+                );
+              }),
 
             const SizedBox(height: 20),
 
@@ -408,7 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Masukkan Kode Gabung dari dosen atau pilih kelas di katalog untuk melihat jadwal, materi, dan tugas.',
+                      'Pilih semester dan enroll kelas di katalog untuk melihat jadwal, materi, dan tugas.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         color: AppColors.onboardingSubtitle,
@@ -426,7 +450,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         if (changed == true) _loadDashboard();
                       },
                       icon: const Icon(Icons.login_rounded, size: 18),
-                      label: const Text('Gabung Kelas Sekarang'),
+                      label: const Text('Enroll Kelas Sekarang'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.buttonPrimary,
                         foregroundColor: Colors.white,
@@ -472,13 +496,62 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
                             Text(
-                              '${mk['hari']}, ${mk['jam']} | ${mk['ruangan']} • ${dosen?['name'] ?? '-'}',
+                              'Smt ${mk['semester'] ?? '-'} • ${mk['hari']}, ${mk['jam']} | ${dosen?['name'] ?? '-'}',
                               style: GoogleFonts.plusJakartaSans(
                                 fontSize: 12,
                                 color: AppColors.onboardingSubtitle,
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Keluar Kelas',
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Keluar dari Kelas?'),
+                              content: Text(
+                                'Keluar dari ${mk['nama_mata_kuliah']}?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Batal'),
+                                ),
+                                ElevatedButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.statusRed,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  child: const Text('Keluar'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            try {
+                              await ApiService.instance.delete(
+                                '/mata-kuliah/${mk['id']}/leave',
+                              );
+                              _loadDashboard();
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Gagal keluar kelas: $e'),
+                                  ),
+                                );
+                              }
+                            }
+                          }
+                        },
+                        icon: const Icon(
+                          Icons.exit_to_app_rounded,
+                          color: AppColors.statusRed,
+                          size: 20,
                         ),
                       ),
                     ],

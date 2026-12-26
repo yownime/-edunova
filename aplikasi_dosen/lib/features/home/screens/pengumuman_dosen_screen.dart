@@ -6,7 +6,14 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_text_field.dart';
 
 class PengumumanDosenScreen extends StatefulWidget {
-  const PengumumanDosenScreen({super.key});
+  final int? initialMataKuliahId;
+  final String? className;
+
+  const PengumumanDosenScreen({
+    super.key,
+    this.initialMataKuliahId,
+    this.className,
+  });
 
   @override
   State<PengumumanDosenScreen> createState() => _PengumumanDosenScreenState();
@@ -17,12 +24,15 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
   final _isiController = TextEditingController();
   bool _saving = false;
   bool _loading = true;
+  List<dynamic> _courses = [];
+  int? _selectedCourseId;
   List<dynamic> _list = [];
 
   @override
   void initState() {
     super.initState();
-    _loadPengumuman();
+    _selectedCourseId = widget.initialMataKuliahId;
+    _loadInitial();
   }
 
   @override
@@ -32,19 +42,53 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
     super.dispose();
   }
 
-  Future<void> _loadPengumuman() async {
+  Future<void> _loadInitial() async {
     setState(() => _loading = true);
     try {
-      final res = await ApiService.instance.get('/pengumuman');
+      final courseRes = await ApiService.instance.get('/mata-kuliah');
+      final courses = List<dynamic>.from(courseRes['data'] ?? []);
+      int? selected = _selectedCourseId;
+      if (selected == null && courses.isNotEmpty) {
+        selected = courses.first['id'] as int;
+      }
+
+      final path = widget.initialMataKuliahId != null
+          ? '/pengumuman?mata_kuliah_id=${widget.initialMataKuliahId}'
+          : '/pengumuman';
+      final res = await ApiService.instance.get(path);
       if (!mounted) return;
-      setState(() => _list = List<dynamic>.from(res['data'] ?? []));
+      setState(() {
+        _courses = courses;
+        _selectedCourseId = selected;
+        _list = List<dynamic>.from(res['data'] ?? []);
+      });
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
+  Future<void> _loadPengumuman() async {
+    try {
+      final path = widget.initialMataKuliahId != null
+          ? '/pengumuman?mata_kuliah_id=${widget.initialMataKuliahId}'
+          : '/pengumuman';
+      final res = await ApiService.instance.get(path);
+      if (!mounted) return;
+      setState(() => _list = List<dynamic>.from(res['data'] ?? []));
+    } catch (_) {}
+  }
+
   Future<void> _simpanPengumuman() async {
+    if (_selectedCourseId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pilih kelas terlebih dahulu untuk membuat pengumuman'),
+        ),
+      );
+      return;
+    }
+
     if (_judulController.text.trim().isEmpty ||
         _isiController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -56,21 +100,23 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
     setState(() => _saving = true);
     try {
       await ApiService.instance.post('/pengumuman', {
+        'mata_kuliah_id': _selectedCourseId,
         'judul': _judulController.text.trim(),
         'isi': _isiController.text.trim(),
         'kategori': 'akademik',
-        'target_role': 'mahasiswa',
       });
       if (!mounted) return;
       _judulController.clear();
       _isiController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Pengumuman dikirim & Push Notification dipicu!'),
+          content: Text(
+            'Pengumuman kelas terkirim ke seluruh mahasiswa di kelas!',
+          ),
           backgroundColor: AppColors.statusGreen,
         ),
       );
-      _loadPengumuman();
+      await _loadPengumuman();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -84,6 +130,10 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final titleText = widget.className != null
+        ? 'Pengumuman • ${widget.className}'
+        : 'Pengumuman Kelas';
+
     return Scaffold(
       backgroundColor: AppColors.onboardingBgTop,
       body: Container(
@@ -109,12 +159,16 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
                       constraints: const BoxConstraints(),
                     ),
                     const SizedBox(width: 14),
-                    Text(
-                      'Pengumuman Dosen',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 18.0,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.onboardingTitle,
+                    Expanded(
+                      child: Text(
+                        titleText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18.0,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onboardingTitle,
+                        ),
                       ),
                     ),
                   ],
@@ -128,6 +182,46 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (!_loading && _courses.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF4E5),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.orange.shade300),
+                          ),
+                          child: Text(
+                            'Belum ada kelas yang ditugaskan kepada Anda oleh Admin Akademik.',
+                            style: GoogleFonts.plusJakartaSans(fontSize: 12),
+                          ),
+                        )
+                      else ...[
+                        DropdownButtonFormField<int>(
+                          initialValue: _selectedCourseId,
+                          decoration: const InputDecoration(
+                            labelText: 'Target Kelas',
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(),
+                          ),
+                          items: _courses
+                              .map(
+                                (c) => DropdownMenuItem<int>(
+                                  value: c['id'] as int,
+                                  child: Text(
+                                    '${c['kode_mata_kuliah']} - ${c['nama_mata_kuliah']}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) =>
+                              setState(() => _selectedCourseId = v),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
                       CustomTextField(
                         label: 'Judul Pengumuman',
                         hint: 'Contoh: Jadwal Kuis Pertemuan 5',
@@ -147,7 +241,7 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
                         controller: _isiController,
                         maxLines: 3,
                         decoration: InputDecoration(
-                          hintText: 'Tulis detail pengumuman untuk mahasiswa...',
+                          hintText: 'Tulis info untuk mahasiswa di kelas ini...',
                           filled: true,
                           fillColor: Colors.white,
                           border: OutlineInputBorder(
@@ -181,7 +275,7 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
                                   ),
                                 )
                               : Text(
-                                  'Kirim Pengumuman & Push Notif',
+                                  'Kirim Pengumuman Kelas',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -200,9 +294,19 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
                       const SizedBox(height: 10),
                       if (_loading)
                         const Center(child: CircularProgressIndicator())
+                      else if (_list.isEmpty)
+                        Text(
+                          'Belum ada pengumuman.',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            color: AppColors.onboardingSubtitle,
+                          ),
+                        )
                       else
-                        ..._list.map(
-                          (item) => Container(
+                        ..._list.map((item) {
+                          final mk =
+                              item['mata_kuliah'] as Map<String, dynamic>?;
+                          return Container(
                             width: double.infinity,
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(14),
@@ -213,6 +317,29 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                if (mk != null) ...[
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 6),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.buttonPrimary.withValues(
+                                        alpha: 0.1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '${mk['kode_mata_kuliah']} • ${mk['nama_mata_kuliah']}',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.buttonPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                                 Text(
                                   item['judul']?.toString() ?? '-',
                                   style: GoogleFonts.plusJakartaSans(
@@ -230,8 +357,8 @@ class _PengumumanDosenScreenState extends State<PengumumanDosenScreen> {
                                 ),
                               ],
                             ),
-                          ),
-                        ),
+                          );
+                        }),
                       const SizedBox(height: 24),
                     ],
                   ),

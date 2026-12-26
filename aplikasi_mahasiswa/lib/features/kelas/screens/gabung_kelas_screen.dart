@@ -12,30 +12,31 @@ class GabungKelasScreen extends StatefulWidget {
 }
 
 class _GabungKelasScreenState extends State<GabungKelasScreen> {
-  final _kodeCtrl = TextEditingController();
   final _searchCtrl = TextEditingController();
-  bool _loading = true;
+  int? _selectedSemester;
+  bool _loading = false;
   bool _submitting = false;
   bool _changed = false;
   List<dynamic> _catalog = [];
 
-  @override
-  void initState() {
-    super.initState();
-    _loadCatalog();
-  }
+  static const _semesters = [1, 2, 3, 4, 5, 6, 7, 8];
 
   @override
   void dispose() {
-    _kodeCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _loadCatalog() async {
-    setState(() => _loading = true);
+  Future<void> _selectSemester(int? semester) async {
+    setState(() {
+      _selectedSemester = semester;
+      _loading = true;
+    });
     try {
-      final res = await ApiService.instance.get('/mata-kuliah/tersedia');
+      final path = (semester == null || semester == 0)
+          ? '/mata-kuliah/tersedia'
+          : '/mata-kuliah/tersedia?semester=$semester';
+      final res = await ApiService.instance.get(path);
       if (!mounted) return;
       setState(() => _catalog = List<dynamic>.from(res['data'] ?? []));
     } catch (e) {
@@ -49,42 +50,7 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
     }
   }
 
-  Future<void> _joinByCode() async {
-    final code = _kodeCtrl.text.trim().toUpperCase();
-    if (code.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan Kode Gabung kelas dari dosen')),
-      );
-      return;
-    }
-
-    setState(() => _submitting = true);
-    try {
-      final res = await ApiService.instance.post('/mata-kuliah/join', {
-        'kode_gabung': code,
-      });
-      if (!mounted) return;
-      _kodeCtrl.clear();
-      _changed = true;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res['message']?.toString() ?? 'Berhasil gabung kelas!'),
-          backgroundColor: AppColors.statusGreen,
-        ),
-      );
-      await _loadCatalog();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  Future<void> _joinById(int id, String name) async {
+  Future<void> _enroll(int id, String name) async {
     setState(() => _submitting = true);
     try {
       await ApiService.instance.post('/mata-kuliah/join', {
@@ -94,15 +60,15 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
       _changed = true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Berhasil bergabung ke $name'),
+          content: Text('Berhasil enroll kelas $name'),
           backgroundColor: AppColors.statusGreen,
         ),
       );
-      await _loadCatalog();
+      await _selectSemester(_selectedSemester);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal gabung kelas: $e')),
+          SnackBar(content: Text('Gagal enroll kelas: $e')),
         );
       }
     } finally {
@@ -111,6 +77,31 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
   }
 
   Future<void> _leaveClass(int id, String name) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari Kelas?'),
+        content: Text(
+          'Anda akan keluar dari kelas "$name". Jadwal, materi, dan tugas kelas ini tidak lagi ditampilkan di dashboard Anda.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.statusRed,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Keluar Kelas'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
     setState(() => _submitting = true);
     try {
       await ApiService.instance.delete('/mata-kuliah/$id/leave');
@@ -119,7 +110,7 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Anda keluar dari kelas $name')),
       );
-      await _loadCatalog();
+      await _selectSemester(_selectedSemester);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -138,12 +129,8 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
       if (q.isEmpty) return true;
       final nama = (c['nama_mata_kuliah'] ?? '').toString().toLowerCase();
       final kode = (c['kode_mata_kuliah'] ?? '').toString().toLowerCase();
-      final kodeGabung = (c['kode_gabung'] ?? '').toString().toLowerCase();
       final dosen = (c['dosen']?['name'] ?? '').toString().toLowerCase();
-      return nama.contains(q) ||
-          kode.contains(q) ||
-          kodeGabung.contains(q) ||
-          dosen.contains(q);
+      return nama.contains(q) || kode.contains(q) || dosen.contains(q);
     }).toList();
 
     return PopScope(
@@ -179,7 +166,7 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                       ),
                       const SizedBox(width: 14),
                       Text(
-                        'Gabung & Ambil Kelas',
+                        'Enroll Kelas (Pilih Semester)',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -191,10 +178,10 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Input Kode Gabung
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24.0),
                   child: Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: Colors.white,
@@ -204,101 +191,129 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Punya Kode Gabung dari Dosen?',
+                          '1. Pilih Semester Terlebih Dahulu',
                           style: GoogleFonts.plusJakartaSans(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: AppColors.onboardingTitle,
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _kodeCtrl,
-                                textCapitalization:
-                                    TextCapitalization.characters,
-                                decoration: const InputDecoration(
-                                  hintText: 'Contoh: SI501A',
-                                  isDense: true,
-                                  border: OutlineInputBorder(),
+                        const SizedBox(height: 10),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: const Text('Semua'),
+                                  selected: _selectedSemester == 0,
+                                  onSelected: (_) => _selectSemester(0),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            ElevatedButton(
-                              onPressed: _submitting ? null : _joinByCode,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.buttonPrimary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                  vertical: 14,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              child: Text(
-                                'Gabung',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
+                              ..._semesters.map((s) {
+                                final selected = _selectedSemester == s;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    label: Text('Semester $s'),
+                                    selected: selected,
+                                    selectedColor: AppColors.buttonPrimary,
+                                    labelStyle: GoogleFonts.plusJakartaSans(
+                                      fontWeight: FontWeight.w600,
+                                      color: selected
+                                          ? Colors.white
+                                          : AppColors.onboardingTitle,
+                                    ),
+                                    onSelected: (_) => _selectSemester(s),
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      hintText: 'Cari mata kuliah atau nama dosen...',
-                      prefixIcon: const Icon(Icons.search),
-                      filled: true,
-                      fillColor: Colors.white,
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                if (_selectedSemester != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: 'Cari mata kuliah atau nama dosen...',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: Colors.white,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  child: Text(
-                    'Katalog Kelas Tersedia (${filtered.length})',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.onboardingTitle,
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    child: Text(
+                      _selectedSemester == 0
+                          ? 'Semua Kelas (${filtered.length})'
+                          : 'Kelas Semester $_selectedSemester (${filtered.length})',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.onboardingTitle,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
+                ],
 
                 Expanded(
-                  child: _loading
+                  child: _selectedSemester == null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(28),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.school_outlined,
+                                  size: 54,
+                                  color: AppColors.buttonPrimary.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'Pilih Semester di atas untuk melihat daftar mata kuliah yang tersedia.',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.5,
+                                    color: AppColors.onboardingSubtitle,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : _loading
                       ? const Center(child: CircularProgressIndicator())
                       : RefreshIndicator(
-                          onRefresh: _loadCatalog,
+                          onRefresh: () => _selectSemester(_selectedSemester),
                           child: filtered.isEmpty
                               ? ListView(
                                   padding: const EdgeInsets.all(24),
                                   children: [
                                     Text(
-                                      'Belum ada mata kuliah yang tersedia.',
+                                      _selectedSemester == 0
+                                          ? 'Belum ada kelas yang tersedia.'
+                                          : 'Belum ada kelas dibuka pada Semester $_selectedSemester.',
                                       style: GoogleFonts.plusJakartaSans(
                                         color: AppColors.onboardingSubtitle,
                                       ),
@@ -324,8 +339,8 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                                     final kode =
                                         mk['kode_mata_kuliah']?.toString() ??
                                         '-';
-                                    final kodeGabung =
-                                        mk['kode_gabung']?.toString() ?? '-';
+                                    final semester = mk['semester'] ?? '-';
+                                    final sks = mk['sks'] ?? 3;
                                     final dosen =
                                         mk['dosen']?['name']?.toString() ?? '-';
                                     final jadwal =
@@ -358,7 +373,7 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                                                 ),
                                                 const SizedBox(height: 4),
                                                 Text(
-                                                  'Dosen: $dosen',
+                                                  'Dosen: $dosen • Smt $semester ($sks SKS)',
                                                   style:
                                                       GoogleFonts.plusJakartaSans(
                                                         fontSize: 12,
@@ -367,7 +382,7 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                                                       ),
                                                 ),
                                                 Text(
-                                                  '$jadwal • Kode: $kodeGabung',
+                                                  jadwal,
                                                   style:
                                                       GoogleFonts.plusJakartaSans(
                                                         fontSize: 11.5,
@@ -399,8 +414,7 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                                               : ElevatedButton(
                                                   onPressed: _submitting
                                                       ? null
-                                                      : () =>
-                                                          _joinById(id, nama),
+                                                      : () => _enroll(id, nama),
                                                   style:
                                                       ElevatedButton.styleFrom(
                                                         backgroundColor:
@@ -409,7 +423,7 @@ class _GabungKelasScreenState extends State<GabungKelasScreen> {
                                                         foregroundColor:
                                                             Colors.white,
                                                       ),
-                                                  child: const Text('Ambil'),
+                                                  child: const Text('Enroll'),
                                                 ),
                                         ],
                                       ),

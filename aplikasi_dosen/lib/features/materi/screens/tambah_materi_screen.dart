@@ -212,7 +212,7 @@ class _TambahMateriScreenState extends State<TambahMateriScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'Anda belum memiliki kelas. Buat kelas terlebih dahulu di menu Manajemen Kelas.',
+                                  'Belum ada kelas yang ditugaskan kepada Anda. Hubungi Admin Akademik untuk penugasan kelas.',
                                   style: GoogleFonts.plusJakartaSans(fontSize: 12),
                                 ),
                               ),

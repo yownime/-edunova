@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/services/api_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../home/screens/pengumuman_dosen_screen.dart';
 import 'absensi_kelas_screen.dart';
-import 'tambah_kelas_screen.dart';
 
 class ManajemenKelasScreen extends StatefulWidget {
   final bool showBackButton;
@@ -43,32 +42,6 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
     }
   }
 
-  Future<void> _showCreateClassScreen() async {
-    final created = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const TambahKelasScreen()));
-    if (created == true) {
-      _loadCourses();
-    }
-  }
-
-  Future<void> _deleteCourse(int id, String name) async {
-    try {
-      await ApiService.instance.delete('/mata-kuliah/$id');
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Kelas "$name" dihapus')),
-      );
-      _loadCourses();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal hapus: $e')));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -100,37 +73,28 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
                       const SizedBox(width: 14),
                     ],
                     Text(
-                      'Manajemen Kelas',
+                      'Kelas yang Diampu',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 18.0,
                         fontWeight: FontWeight.w700,
                         color: AppColors.onboardingTitle,
                       ),
                     ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: _showCreateClassScreen,
-                      icon: const Icon(
-                        Icons.add_circle_outline_rounded,
-                        color: AppColors.buttonPrimary,
-                      ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24.0),
                 child: Text(
-                  'Daftar Mata Kuliah (MySQL)',
+                  'Daftar kelas ditetapkan oleh Admin Akademik. Pilih kelas untuk absensi atau pengumuman.',
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.onboardingTitle,
+                    fontSize: 12.5,
+                    color: AppColors.onboardingSubtitle,
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
@@ -141,10 +105,18 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
                                 children: [
                                   Padding(
                                     padding: const EdgeInsets.all(24),
-                                    child: Text(
-                                      'Belum ada kelas yang Anda ampu. Tekan + di kanan atas atau tombol Tambah Kelas Baru, lalu bagikan Kode Gabung ke mahasiswa.',
-                                      style: GoogleFonts.plusJakartaSans(
-                                        color: AppColors.onboardingSubtitle,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.cardBg,
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Text(
+                                        'Belum ada kelas yang ditugaskan kepada akun Anda. Hubungi Admin Akademik untuk penugasan mata kuliah.',
+                                        style: GoogleFonts.plusJakartaSans(
+                                          fontSize: 13,
+                                          color: AppColors.onboardingSubtitle,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -172,106 +144,69 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
                                   final ruangan =
                                       c['ruangan']?.toString() ?? '-';
                                   final sks = c['sks'] ?? 3;
-                                  final kodeGabung =
-                                      c['kode_gabung']?.toString() ?? '-';
+                                  final semester = c['semester'] ?? 5;
                                   final mhsCount = c['mahasiswas_count'] ?? 0;
 
-                                  return InkWell(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => AbsensiKelasScreen(
-                                            mataKuliahId: id,
-                                            className: name,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(14),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.cardBg,
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 48,
-                                            height: 48,
-                                            decoration: BoxDecoration(
-                                              color: AppColors.buttonPrimary,
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
+                                  return Container(
+                                    padding: const EdgeInsets.all(14),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.cardBg,
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 48,
+                                              height: 48,
+                                              decoration: BoxDecoration(
+                                                color: AppColors.buttonPrimary,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: const Icon(
+                                                Icons.school_rounded,
+                                                color: Colors.white,
+                                              ),
                                             ),
-                                            child: const Icon(
-                                              Icons.school_rounded,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 14),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  '$kode • $name',
-                                                  style:
-                                                      GoogleFonts.plusJakartaSans(
-                                                        fontSize: 14,
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                        color: AppColors
-                                                            .onboardingTitle,
-                                                      ),
-                                                ),
-                                                const SizedBox(height: 3),
-                                                Text(
-                                                  '$hari, $jam | $ruangan • $sks SKS',
-                                                  style:
-                                                      GoogleFonts.plusJakartaSans(
-                                                        fontSize: 12,
-                                                        color: AppColors
-                                                            .onboardingSubtitle,
-                                                      ),
-                                                ),
-                                                const SizedBox(height: 6),
-                                                Wrap(
-                                                  spacing: 6,
-                                                  runSpacing: 4,
-                                                  crossAxisAlignment:
-                                                      WrapCrossAlignment.center,
-                                                  children: [
-                                                    InkWell(
-                                                      onTap: () async {
-                                                        await Clipboard.setData(
-                                                          ClipboardData(
-                                                            text: kodeGabung,
-                                                          ),
-                                                        );
-                                                        if (context.mounted) {
-                                                          ScaffoldMessenger.of(
-                                                            context,
-                                                          ).showSnackBar(
-                                                            SnackBar(
-                                                              content: Text(
-                                                                'Kode kelas $kodeGabung disalin!',
-                                                              ),
-                                                            ),
-                                                          );
-                                                        }
-                                                      },
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            6,
-                                                          ),
-                                                      child: Container(
+                                            const SizedBox(width: 14),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '$kode • $name',
+                                                    style:
+                                                        GoogleFonts.plusJakartaSans(
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: AppColors
+                                                              .onboardingTitle,
+                                                        ),
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    '$hari, $jam | $ruangan • $sks SKS',
+                                                    style:
+                                                        GoogleFonts.plusJakartaSans(
+                                                          fontSize: 12,
+                                                          color: AppColors
+                                                              .onboardingSubtitle,
+                                                        ),
+                                                  ),
+                                                  const SizedBox(height: 4),
+                                                  Row(
+                                                    children: [
+                                                      Container(
                                                         padding:
                                                             const EdgeInsets.symmetric(
                                                               horizontal: 8,
-                                                              vertical: 3,
+                                                              vertical: 2,
                                                             ),
                                                         decoration: BoxDecoration(
                                                           color: AppColors
@@ -284,92 +219,99 @@ class _ManajemenKelasScreenState extends State<ManajemenKelasScreen> {
                                                                 6,
                                                               ),
                                                         ),
-                                                        child: Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            Text(
-                                                              'Kode: $kodeGabung',
-                                                              style:
-                                                                  GoogleFonts.plusJakartaSans(
-                                                                    fontSize:
-                                                                        11,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w700,
-                                                                    color: AppColors
-                                                                        .buttonPrimary,
-                                                                  ),
-                                                            ),
-                                                            const SizedBox(
-                                                              width: 4,
-                                                            ),
-                                                            const Icon(
-                                                              Icons.copy_rounded,
-                                                              size: 12,
-                                                              color: AppColors
-                                                                  .buttonPrimary,
-                                                            ),
-                                                          ],
+                                                        child: Text(
+                                                          'Semester $semester',
+                                                          style:
+                                                              GoogleFonts.plusJakartaSans(
+                                                                fontSize: 11,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                color: AppColors
+                                                                    .buttonPrimary,
+                                                              ),
                                                         ),
                                                       ),
-                                                    ),
-                                                    Text(
-                                                      '• $mhsCount Mahasiswa',
-                                                      style:
-                                                          GoogleFonts.plusJakartaSans(
-                                                            fontSize: 11,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: AppColors
-                                                                .statusGreen,
+                                                      const SizedBox(width: 8),
+                                                      Text(
+                                                        '• $mhsCount Mahasiswa',
+                                                        style:
+                                                            GoogleFonts.plusJakartaSans(
+                                                              fontSize: 11.5,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: AppColors
+                                                                  .statusGreen,
+                                                            ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                onPressed: () {
+                                                  Navigator.push(
+                                                    context,
+                                                    MaterialPageRoute(
+                                                      builder: (_) =>
+                                                          AbsensiKelasScreen(
+                                                            mataKuliahId: id,
+                                                            className: name,
                                                           ),
                                                     ),
-                                                  ],
+                                                  );
+                                                },
+                                                icon: const Icon(
+                                                  Icons.how_to_reg_rounded,
+                                                  size: 16,
                                                 ),
-                                              ],
+                                                label: const Text('Absensi'),
+                                              ),
                                             ),
-                                          ),
-                                          IconButton(
-                                            onPressed: () =>
-                                                _deleteCourse(id, name),
-                                            icon: const Icon(
-                                              Icons.delete_outline_rounded,
-                                              color: AppColors.statusRed,
-                                              size: 20,
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: ElevatedButton.icon(
+                                                onPressed: () {
+                                                  Navigator.push(
+                                                    context,
+                                                    MaterialPageRoute(
+                                                      builder: (_) =>
+                                                          PengumumanDosenScreen(
+                                                            initialMataKuliahId:
+                                                                id,
+                                                            className: name,
+                                                          ),
+                                                    ),
+                                                  );
+                                                },
+                                                icon: const Icon(
+                                                  Icons.campaign_outlined,
+                                                  size: 16,
+                                                ),
+                                                label: const Text('Pengumuman'),
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      AppColors.buttonPrimary,
+                                                  foregroundColor: Colors.white,
+                                                ),
+                                              ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
+                                          ],
+                                        ),
+                                      ],
                                     ),
                                   );
                                 },
                               ),
                       ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed: _showCreateClassScreen,
-                    icon: const Icon(Icons.add),
-                    label: Text(
-                      'Tambah Kelas Baru',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.buttonPrimary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
               ),
             ],
           ),

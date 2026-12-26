@@ -24,7 +24,11 @@
             <input type="text" name="hari" value="Senin" placeholder="Hari" required class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
             <input type="text" name="jam" value="08.00 - 10.00" placeholder="Jam" required class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
             <input type="text" name="ruangan" value="Ruang A1" placeholder="Ruangan" required class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
-            <input type="number" name="semester" value="5" min="1" max="14" required class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
+            <select name="semester" required class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
+                @for($s = 1; $s <= 8; $s++)
+                    <option value="{{ $s }}" @selected($s === 5)>Semester {{ $s }}</option>
+                @endfor
+            </select>
             <textarea name="deskripsi" placeholder="Deskripsi mata kuliah" class="col-span-2 px-3 py-2 rounded-xl border border-slate-200 text-sm"></textarea>
             <button type="submit" class="col-span-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">Simpan Mata Kuliah</button>
         </form>
@@ -62,8 +66,8 @@
             <thead class="bg-slate-50 text-xs uppercase text-slate-500">
                 <tr>
                     <th class="px-4 py-2.5">Kode & Nama</th>
-                    <th class="px-4 py-2.5">Kode Gabung</th>
-                    <th class="px-4 py-2.5">Dosen</th>
+                    <th class="px-4 py-2.5">Semester & Kode</th>
+                    <th class="px-4 py-2.5">Dosen Pengampu</th>
                     <th class="px-4 py-2.5">Jadwal & SKS</th>
                     <th class="px-4 py-2.5">Materi / Tugas / Mhs</th>
                     <th class="px-4 py-2.5 text-right">Aksi</th>
@@ -74,9 +78,20 @@
                     <tr>
                         <td class="px-4 py-3 font-bold">{{ $mk->kode_mata_kuliah }} — {{ $mk->nama_mata_kuliah }}</td>
                         <td class="px-4 py-3">
-                            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-bold">{{ $mk->kode_gabung ?? '-' }}</span>
+                            <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">Smt {{ $mk->semester ?? 5 }}</span>
+                            <span class="ml-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-bold">{{ $mk->kode_gabung ?? '-' }}</span>
                         </td>
-                        <td class="px-4 py-3 text-slate-600">{{ $mk->dosen->name ?? '-' }}</td>
+                        <td class="px-4 py-3 text-slate-600">
+                            <form method="POST" action="{{ route('admin.matkul.assign', $mk->id) }}" class="flex items-center gap-1.5">
+                                @csrf
+                                <select name="dosen_id" class="px-2 py-1 rounded-lg border border-slate-200 text-xs max-w-[160px]">
+                                    @foreach($dosens as $d)
+                                        <option value="{{ $d->id }}" @selected($mk->dosen_id === $d->id)>{{ $d->name }}</option>
+                                    @endforeach
+                                </select>
+                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">Simpan</button>
+                            </form>
+                        </td>
                         <td class="px-4 py-3 text-xs text-slate-500">{{ $mk->hari }}, {{ $mk->jam }} • {{ $mk->ruangan }} ({{ $mk->sks }} SKS)</td>
                         <td class="px-4 py-3 text-xs">{{ $mk->materis_count }} Materi • {{ $mk->tugas_count }} Tugas • {{ $mk->mahasiswas_count ?? 0 }} Mhs</td>
                         <td class="px-4 py-3 text-right">

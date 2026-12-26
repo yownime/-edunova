@@ -63,7 +63,7 @@ void main() {
     expect(find.text('Profil'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: ManajemenKelasScreen()));
-    expect(find.text('Manajemen Kelas'), findsOneWidget);
+    expect(find.text('Kelas yang Diampu'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: TambahKelasScreen()));
     expect(find.text('Tambah Kelas Baru'), findsOneWidget);
@@ -87,7 +87,7 @@ void main() {
     expect(find.text('Penilaian Tugas Mahasiswa'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: PengumumanDosenScreen()));
-    expect(find.text('Pengumuman Dosen'), findsOneWidget);
+    expect(find.text('Pengumuman Kelas'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
     expect(find.text('Edit Profil'), findsOneWidget);
