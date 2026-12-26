@@ -70,7 +70,7 @@ class EdunovaIntegrationTest extends TestCase
         $mhsSync->assertOk()->assertJsonPath('user.role', 'mahasiswa');
         $mhsToken = $mhsSync->json('token');
 
-        // 3. New Dosen & Mahasiswa initially have 0 scoped classes
+        // 3. New Dosen & Mahasiswa initially have 0 scoped classes; Dosen cannot create classes (Admin-only)
         $this->withToken($dosenToken)->getJson('/api/mata-kuliah')
             ->assertOk()
             ->assertJsonCount(0, 'data');
@@ -80,20 +80,37 @@ class EdunovaIntegrationTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
 
-        // Dosen creates course, material, task
         $this->app['auth']->forgetGuards();
-        $mkResp = $this->withToken($dosenToken)->postJson('/api/mata-kuliah', [
+        $this->withToken($dosenToken)->postJson('/api/mata-kuliah', [
+            'nama_mata_kuliah' => 'Pemrograman Mobile',
+            'kode_mata_kuliah' => 'SI599',
+        ])->assertForbidden();
+
+        // Admin assigns a new course to this Dosen
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $adminToken = $admin->createToken('test-admin')->plainTextToken;
+
+        $this->app['auth']->forgetGuards();
+        $mkResp = $this->withToken($adminToken)->postJson('/api/mata-kuliah', [
             'nama_mata_kuliah' => 'Pemrograman Mobile',
             'kode_mata_kuliah' => 'SI599',
             'sks' => 3,
             'hari' => 'Kamis',
             'jam' => '09.00 - 11.00',
             'ruangan' => 'Lab 3',
+            'semester' => 5,
         ]);
         $mkResp->assertCreated()->assertJsonStructure(['data' => ['id', 'kode_gabung']]);
         $mkId = $mkResp->json('data.id');
         $kodeGabung = $mkResp->json('data.kode_gabung');
 
+        $dosenUser = User::where('email', 'dosen.baru@edunova.ac.id')->firstOrFail();
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($admin)->post("/admin/mata-kuliah/{$mkId}/dosen", [
+            'dosen_id' => $dosenUser->id,
+        ])->assertRedirect();
+
+        $this->app['auth']->forgetGuards();
         $materiResp = $this->withToken($dosenToken)->postJson('/api/materi', [
             'mata_kuliah_id' => $mkId,
             'judul' => 'Pengenalan Flutter',
@@ -117,24 +134,42 @@ class EdunovaIntegrationTest extends TestCase
         $this->assertNotEmpty($soalUrl);
         $this->get(parse_url($soalUrl, PHP_URL_PATH))->assertOk();
 
-        // 3b. Mahasiswa cannot submit before joining class, then joins via kode_gabung
+        // 3b. Mahasiswa filters available courses by semester, enrolls, receives class announcement, and can drop
         $this->app['auth']->forgetGuards();
         $this->withToken($mhsToken)->postJson('/api/pengumpulan', [
             'tugas_id' => $tugasId,
             'jawaban' => 'Belum gabung kelas',
         ])->assertForbidden();
 
-        $this->withToken($mhsToken)->getJson('/api/mata-kuliah/tersedia')
+        $this->withToken($mhsToken)->getJson('/api/mata-kuliah/tersedia?semester=5')
             ->assertOk()
             ->assertJsonFragment(['kode_gabung' => $kodeGabung]);
 
         $this->withToken($mhsToken)->postJson('/api/mata-kuliah/join', [
-            'kode_gabung' => $kodeGabung,
+            'mata_kuliah_id' => $mkId,
         ])->assertCreated();
 
         $this->withToken($mhsToken)->getJson('/api/mata-kuliah')
             ->assertOk()
             ->assertJsonCount(1, 'data');
+
+        // Dosen posts a class-specific announcement
+        $this->app['auth']->forgetGuards();
+        $this->withToken($dosenToken)->postJson('/api/pengumuman', [
+            'mata_kuliah_id' => $mkId,
+            'judul' => 'Info Kelas Mobile',
+            'isi' => 'Besok kuis di awal perkuliahan.',
+        ])->assertCreated();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($mhsToken)->getJson('/api/pengumuman')
+            ->assertOk()
+            ->assertJsonFragment(['judul' => 'Info Kelas Mobile']);
+
+        // Mahasiswa can also leave/drop a class and rejoin
+        $this->withToken($mhsToken)->deleteJson("/api/mata-kuliah/{$mkId}/leave")->assertOk();
+        $this->withToken($mhsToken)->getJson('/api/mata-kuliah')->assertOk()->assertJsonCount(0, 'data');
+        $this->withToken($mhsToken)->postJson('/api/mata-kuliah/join', ['mata_kuliah_id' => $mkId])->assertCreated();
 
         // Built-in material reader works without external domain errors
         $this->get("/materi/{$materiId}/baca")

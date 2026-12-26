@@ -126,6 +126,38 @@ class DatabaseSeeder extends Seeder
         $mhs1->kelasDiikuti()->syncWithoutDetaching($courseIds);
         $mhs2->kelasDiikuti()->syncWithoutDetaching($courseIds);
 
+        // Tambahan kelas pada semester lain sebagai pilihan enroll/KRS di mobile
+        $extraCourses = [
+            [
+                'kode_mata_kuliah' => 'SI101',
+                'kode_gabung' => 'SI101A',
+                'nama_mata_kuliah' => 'Pengantar Teknologi Informasi',
+                'deskripsi' => 'Dasar-dasar komputer, perangkat lunak, internet, dan etika digital.',
+                'sks' => 2,
+                'hari' => 'Kamis',
+                'jam' => '08.00 - 09.40',
+                'ruangan' => 'Ruang B1',
+                'semester' => 1,
+            ],
+            [
+                'kode_mata_kuliah' => 'SI301',
+                'kode_gabung' => 'SI301A',
+                'nama_mata_kuliah' => 'Struktur Data & Algoritma',
+                'deskripsi' => 'Array, linked list, stack, queue, tree, graf, dan analisis kompleksitas.',
+                'sks' => 3,
+                'hari' => 'Jumat',
+                'jam' => '09.00 - 11.30',
+                'ruangan' => 'Ruang Lab 3',
+                'semester' => 3,
+            ],
+        ];
+        foreach ($extraCourses as $course) {
+            MataKuliah::updateOrCreate(
+                ['kode_mata_kuliah' => $course['kode_mata_kuliah']],
+                [...$course, 'dosen_id' => $dosen->id]
+            );
+        }
+
         $materis = [
             [
                 'mata_kuliah_id' => $mkModels['SI501']->id,

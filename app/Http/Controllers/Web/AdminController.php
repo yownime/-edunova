@@ -179,6 +179,18 @@ class AdminController extends Controller
         return back()->with('success', "Mata kuliah berhasil ditambahkan. Kode gabung kelas: {$kodeGabung}");
     }
 
+    public function assignDosen(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'dosen_id' => 'required|exists:users,id',
+        ]);
+
+        $mk = MataKuliah::findOrFail($id);
+        $mk->update(['dosen_id' => $validated['dosen_id']]);
+
+        return back()->with('success', "Dosen pengampu untuk {$mk->nama_mata_kuliah} berhasil diperbarui.");
+    }
+
     public function deleteMataKuliah($id)
     {
         MataKuliah::findOrFail($id)->delete();

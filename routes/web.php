@@ -72,6 +72,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/akademik', [AdminController::class, 'akademik'])->name('akademik');
         Route::post('/mata-kuliah', [AdminController::class, 'storeMataKuliah'])->name('matkul.store');
+        Route::post('/mata-kuliah/{id}/dosen', [AdminController::class, 'assignDosen'])->name('matkul.assign');
         Route::delete('/mata-kuliah/{id}', [AdminController::class, 'deleteMataKuliah'])->name('matkul.delete');
         Route::post('/tugas', [AdminController::class, 'storeTugas'])->name('tugas.store');
         Route::post('/pengumpulan/{id}/nilai', [AdminController::class, 'beriNilai'])->name('nilai.store');

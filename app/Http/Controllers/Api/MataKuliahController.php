@@ -60,18 +60,30 @@ class MataKuliahController extends Controller
     {
         $user = $request->user();
         $enrolledIds = $user->kelasDiikuti()->pluck('mata_kuliahs.id')->flip();
+        $semester = $request->query('semester');
 
-        $courses = MataKuliah::with('dosen:id,name')
+        $query = MataKuliah::with('dosen:id,name')
             ->withCount('mahasiswas')
-            ->orderBy('nama_mata_kuliah')
-            ->get()
-            ->map(function ($mk) use ($enrolledIds) {
-                $mk->setAttribute('sudah_gabung', $enrolledIds->has($mk->id));
-                return $mk;
-            });
+            ->orderBy('semester')
+            ->orderBy('nama_mata_kuliah');
+
+        if ($semester !== null && $semester !== '') {
+            $query->where('semester', (int) $semester);
+        }
+
+        $courses = $query->get()->map(function ($mk) use ($enrolledIds) {
+            $mk->setAttribute('sudah_gabung', $enrolledIds->has($mk->id));
+            return $mk;
+        });
+
+        $semesters = MataKuliah::select('semester')
+            ->distinct()
+            ->orderBy('semester')
+            ->pluck('semester');
 
         return response()->json([
             'message' => 'Daftar kelas tersedia',
+            'semesters' => $semesters,
             'data' => $courses,
         ]);
     }
@@ -137,9 +149,9 @@ class MataKuliahController extends Controller
 
     public function store(Request $request)
     {
-        if (!in_array($request->user()->role, ['dosen', 'admin'], true)) {
+        if ($request->user()->role !== 'admin') {
             return response()->json([
-                'message' => 'Hanya dosen atau admin yang boleh menambahkan mata kuliah',
+                'message' => 'Pembuatan kelas dikelola oleh Admin Akademik via Web Admin.',
             ], 403);
         }
 
@@ -175,17 +187,13 @@ class MataKuliahController extends Controller
 
     public function update(Request $request, $id)
     {
-        if (!in_array($request->user()->role, ['dosen', 'admin'], true)) {
+        if ($request->user()->role !== 'admin') {
             return response()->json([
-                'message' => 'Hanya dosen yang boleh mengedit mata kuliah',
+                'message' => 'Perubahan kelas dikelola oleh Admin Akademik.',
             ], 403);
         }
 
-        $query = MataKuliah::where('id', $id);
-        if ($request->user()->role === 'dosen') {
-            $query->where('dosen_id', $request->user()->id);
-        }
-        $mataKuliah = $query->firstOrFail();
+        $mataKuliah = MataKuliah::where('id', $id)->firstOrFail();
 
         $validated = $request->validate([
             'nama_mata_kuliah' => 'required|string|max:255',
@@ -208,17 +216,13 @@ class MataKuliahController extends Controller
 
     public function destroy(Request $request, $id)
     {
-        if (!in_array($request->user()->role, ['dosen', 'admin'], true)) {
+        if ($request->user()->role !== 'admin') {
             return response()->json([
-                'message' => 'Hanya dosen yang boleh menghapus mata kuliah',
+                'message' => 'Penghapusan kelas dikelola oleh Admin Akademik.',
             ], 403);
         }
 
-        $query = MataKuliah::where('id', $id);
-        if ($request->user()->role === 'dosen') {
-            $query->where('dosen_id', $request->user()->id);
-        }
-        $mataKuliah = $query->firstOrFail();
+        $mataKuliah = MataKuliah::where('id', $id)->firstOrFail();
         $mataKuliah->delete();
 
         return response()->json([

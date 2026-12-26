@@ -10,6 +10,7 @@ class Pengumuman extends Model
 
     protected $fillable = [
         'user_id',
+        'mata_kuliah_id',
         'judul',
         'isi',
         'kategori',
@@ -19,5 +20,10 @@ class Pengumuman extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function mataKuliah()
+    {
+        return $this->belongsTo(MataKuliah::class, 'mata_kuliah_id');
     }
 }
