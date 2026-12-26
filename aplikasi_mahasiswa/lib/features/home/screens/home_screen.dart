@@ -463,11 +463,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ..._jadwal.map((mk) {
                 final dosen = mk['dosen'] as Map<String, dynamic>?;
                 return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
+                  margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.cardBg,
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF203A82).withValues(alpha: 0.05),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
@@ -508,6 +516,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       IconButton(
                         tooltip: 'Keluar Kelas',
                         onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
                           final ok = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
@@ -538,8 +547,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               );
                               _loadDashboard();
                             } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                              if (mounted) {
+                                messenger.showSnackBar(
                                   SnackBar(
                                     content: Text('Gagal keluar kelas: $e'),
                                   ),
