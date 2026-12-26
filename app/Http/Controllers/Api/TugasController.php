@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\FileUpload;
 use App\Models\MataKuliah;
 use App\Models\Pengumpulan;
 use App\Models\Tugas;
@@ -27,24 +28,27 @@ class TugasController extends Controller
 
         $tugas = $query->get();
 
-        if ($user && $user->role === 'mahasiswa') {
-            $submissions = $tugas->isEmpty()
-                ? collect()
-                : Pengumpulan::where('mahasiswa_id', $user->id)
-                    ->whereIn('tugas_id', $tugas->pluck('id'))
-                    ->get()
-                    ->keyBy('tugas_id');
+        $baseUrl = $request->getSchemeAndHttpHost();
+        $submissions = ($user && $user->role === 'mahasiswa' && $tugas->isNotEmpty())
+            ? Pengumpulan::where('mahasiswa_id', $user->id)
+                ->whereIn('tugas_id', $tugas->pluck('id'))
+                ->get()
+                ->keyBy('tugas_id')
+            : collect();
 
-            $baseUrl = $request->getSchemeAndHttpHost();
-            $tugas->transform(function ($item) use ($submissions, $baseUrl) {
+        $tugas->transform(function ($item) use ($user, $submissions, $baseUrl) {
+            if (!empty($item->file_lampiran) && !str_starts_with($item->file_lampiran, 'http')) {
+                $item->file_lampiran = rtrim($baseUrl, '/') . '/' . ltrim($item->file_lampiran, '/');
+            }
+            if ($user && $user->role === 'mahasiswa') {
                 $sub = $submissions->get($item->id);
                 if ($sub && !empty($sub->file_tugas) && !str_starts_with($sub->file_tugas, 'http')) {
                     $sub->file_tugas = rtrim($baseUrl, '/') . '/' . ltrim($sub->file_tugas, '/');
                 }
                 $item->setAttribute('pengumpulan_saya', $sub);
-                return $item;
-            });
-        }
+            }
+            return $item;
+        });
 
         return response()->json([
             'message' => 'Daftar tugas',
@@ -65,6 +69,7 @@ class TugasController extends Controller
             'deskripsi' => 'required|string',
             'deadline' => 'required|date',
             'mata_kuliah_id' => 'required|exists:mata_kuliahs,id',
+            'file' => 'nullable|file|mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,jpg,jpeg,png|max:10240',
         ]);
 
         $mk = MataKuliah::with('mahasiswas')->findOrFail($validated['mata_kuliah_id']);
@@ -72,13 +77,35 @@ class TugasController extends Controller
             return response()->json(['message' => 'Anda bukan pengampu mata kuliah ini'], 403);
         }
 
+        $fileLampiran = null;
+        if ($request->hasFile('file')) {
+            $uploaded = $request->file('file');
+            $raw = file_get_contents($uploaded->getRealPath());
+            $fileRecord = FileUpload::create([
+                'user_id' => $request->user()->id,
+                'original_name' => $uploaded->getClientOriginalName(),
+                'mime_type' => $uploaded->getMimeType() ?: 'application/octet-stream',
+                'size' => $uploaded->getSize() ?: strlen($raw),
+                'content_b64' => base64_encode($raw),
+            ]);
+            $safeName = rawurlencode($uploaded->getClientOriginalName());
+            $fileLampiran = '/files/' . $fileRecord->id . '/' . $safeName;
+        }
+
         $tugas = Tugas::create([
-            ...$validated,
+            'judul' => $validated['judul'],
+            'deskripsi' => $validated['deskripsi'],
+            'deadline' => $validated['deadline'],
+            'mata_kuliah_id' => $validated['mata_kuliah_id'],
+            'file_lampiran' => $fileLampiran,
             'dosen_id' => $request->user()->id,
             'status' => 'aktif',
         ]);
 
         $tugas->load(['mataKuliah', 'dosen:id,name']);
+        if (!empty($tugas->file_lampiran) && !str_starts_with($tugas->file_lampiran, 'http')) {
+            $tugas->file_lampiran = rtrim($request->getSchemeAndHttpHost(), '/') . '/' . ltrim($tugas->file_lampiran, '/');
+        }
 
         if ($mk->mahasiswas->isNotEmpty()) {
             $fcm->sendToUsers(

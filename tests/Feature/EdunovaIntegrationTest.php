@@ -103,14 +103,19 @@ class EdunovaIntegrationTest extends TestCase
         $materiResp->assertCreated();
         $materiId = $materiResp->json('data.id');
 
-        $tugasResp = $this->withToken($dosenToken)->postJson('/api/tugas', [
+        $soalPdf = UploadedFile::fake()->create('soal_integrasi.pdf', 8, 'application/pdf');
+        $tugasResp = $this->withToken($dosenToken)->post('/api/tugas', [
             'judul' => 'Tugas Integrasi',
             'deskripsi' => 'Selesaikan integrasi API',
             'deadline' => now()->addDays(5)->toDateString(),
             'mata_kuliah_id' => $mkId,
+            'file' => $soalPdf,
         ]);
         $tugasResp->assertCreated();
         $tugasId = $tugasResp->json('data.id');
+        $soalUrl = $tugasResp->json('data.file_lampiran');
+        $this->assertNotEmpty($soalUrl);
+        $this->get(parse_url($soalUrl, PHP_URL_PATH))->assertOk();
 
         // 3b. Mahasiswa cannot submit before joining class, then joins via kode_gabung
         $this->app['auth']->forgetGuards();
