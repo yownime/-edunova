@@ -12,8 +12,13 @@ import '../../../core/widgets/custom_text_field.dart';
 
 class TambahMateriScreen extends StatefulWidget {
   final String? initialCourse;
+  final int? initialCourseId;
 
-  const TambahMateriScreen({super.key, this.initialCourse});
+  const TambahMateriScreen({
+    super.key,
+    this.initialCourse,
+    this.initialCourseId,
+  });
 
   @override
   State<TambahMateriScreen> createState() => _TambahMateriScreenState();
@@ -54,7 +59,12 @@ class _TambahMateriScreenState extends State<TambahMateriScreen> {
       setState(() {
         _courses = list;
         if (list.isNotEmpty) {
-          _selectedCourseId = list.first['id'] as int;
+          final hasMatch =
+              widget.initialCourseId != null &&
+              list.any((c) => c['id'] == widget.initialCourseId);
+          _selectedCourseId = hasMatch
+              ? widget.initialCourseId
+              : list.first['id'] as int;
         }
       });
     } catch (_) {}

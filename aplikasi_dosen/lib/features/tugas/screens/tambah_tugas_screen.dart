@@ -11,7 +11,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_text_field.dart';
 
 class TambahTugasScreen extends StatefulWidget {
-  const TambahTugasScreen({super.key});
+  final int? initialCourseId;
+
+  const TambahTugasScreen({super.key, this.initialCourseId});
 
   @override
   State<TambahTugasScreen> createState() => _TambahTugasScreenState();
@@ -50,7 +52,12 @@ class _TambahTugasScreenState extends State<TambahTugasScreen> {
       setState(() {
         _courses = list;
         if (list.isNotEmpty) {
-          _selectedCourseId = list.first['id'] as int;
+          final hasMatch =
+              widget.initialCourseId != null &&
+              list.any((c) => c['id'] == widget.initialCourseId);
+          _selectedCourseId = hasMatch
+              ? widget.initialCourseId
+              : list.first['id'] as int;
         }
       });
     } catch (_) {}

@@ -10,6 +10,7 @@ import 'package:aplikasi_dosen/features/home/screens/pengumuman_dosen_screen.dar
 import 'package:aplikasi_dosen/features/kelas/screens/manajemen_kelas_screen.dart';
 import 'package:aplikasi_dosen/features/kelas/screens/tambah_kelas_screen.dart';
 import 'package:aplikasi_dosen/features/kelas/screens/absensi_kelas_screen.dart';
+import 'package:aplikasi_dosen/features/kelas/screens/detail_kelas_screen.dart';
 import 'package:aplikasi_dosen/features/materi/screens/detail_materi_dosen_screen.dart';
 import 'package:aplikasi_dosen/features/materi/screens/tambah_materi_screen.dart';
 import 'package:aplikasi_dosen/features/tugas/screens/tugas_screen.dart';
@@ -64,6 +65,21 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: ManajemenKelasScreen()));
     expect(find.text('Kelas yang Diampu'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DetailKelasScreen(
+          course: {
+            'id': 1,
+            'kode_mata_kuliah': 'SI501',
+            'nama_mata_kuliah': 'Sistem Informasi',
+            'semester': 5,
+            'sks': 3,
+          },
+        ),
+      ),
+    );
+    expect(find.text('Detail Kelas'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: TambahKelasScreen()));
     expect(find.text('Tambah Kelas Baru'), findsOneWidget);
